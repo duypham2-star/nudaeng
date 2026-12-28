@@ -1,4 +1,4 @@
-// Nudaeng (by namjag), redrawn as separate parts for private use on this Mac.
+// An unofficial redraw of Nudaeng, a character by namjag, as separate parts.
 // `svg(state, t)` and `inside(state, t, hand)` draw one moment, `t` seconds into the loop. The standing dog uses the 554 x 554 coordinates of its reference picture.
 const INK = '#120d08', FUR = '#e4c896', W = 6, TAU = 2 * Math.PI;
 

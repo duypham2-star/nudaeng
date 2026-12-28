@@ -4,7 +4,7 @@ A small dog that lives on the Mac desktop. He shows what the running Claude Code
 
 ![All his states](out/nudaeng/board.png)
 
-The character Nudaeng (누댕이) is by namjag. This drawing of him is for private use.
+This is an unofficial fan project. The character Nudaeng (누댕이) belongs to namjag, who has no part in this repository. Please do not reuse or sell the drawings of him.
 
 ## Start him
 

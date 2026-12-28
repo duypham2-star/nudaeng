@@ -10,7 +10,9 @@ import { PARTS, wear } from '../models/nudaeng/parts.mjs';
 import { PARTS_WORN } from '../models/nudaeng/model.mjs';
 import { EDGES, GROUPS, STATES } from '../states.mjs';
 
-const broken = /NaN|undefined|Infinity|\[object/, text = ({ move, picture }) => move + picture;
+/** The data of an embedded picture can contain any letters by chance, also NaN. */
+const bare = (drawing) => drawing.replace(/href="data:[^"]*"/g, '');
+const broken = /NaN|undefined|Infinity|\[object/, text = ({ move, picture }) => move + bare(picture);
 /** Runs with a folder that is removed afterwards. */
 const inFolder = (work) => async () => { const folder = mkdtempSync(join(tmpdir(), 'desk-pet-')); try { await work(folder); } finally { rmSync(folder, { recursive: true }); } };
 /** A picture with a block of one color on a background. Without a background it is clear. */
@@ -28,6 +30,7 @@ for (const name of names()) {
 test('every state is on the menu, or happens while you play', () => assert.deepEqual(Object.keys(STATES).filter((state) => !Object.values(GROUPS).flat().includes(state)), ['eat', 'held', ...EDGES.map((side) => `edge-${side}`)]));
 
 test('every part of Nudaeng can be drawn', async () => { const it = await model('nudaeng'); for (const [alias, variants] of Object.entries(PARTS)) for (const variant of Object.keys(variants)) for (const state of Object.values(GROUPS).flat()) assert.ok(!broken.test(text(it.draw(state, 1, { parts: { [alias]: variant } }))), `${alias}: ${variant} in ${state}`); });
+test('letters inside an embedded picture are not an error', () => assert.ok(!broken.test(text({ move: '', picture: '<image href="data:image/png;base64,xxNaNxx"/>' }))));
 test('two models do not mix', async () => { const [a, b] = [await model('nudaeng'), await model('cocoa')], first = text(a.draw('idle', 1)); assert.notEqual(text(b.draw('idle', 1)), first); assert.equal(text(a.draw('idle', 1)), first); });
 test('a wrong part says what is possible', () => { assert.throws(() => wear({ ...PARTS_WORN, bat: 'yelow' }), /Choose one of: yellow, wood/); assert.throws(() => wear({ ...PARTS_WORN, bta: 'wood' }), /no part "bta"/); });
 test('a wrong model says what is possible', () => assert.rejects(load('kitty'), /The models are: .*nudaeng/));

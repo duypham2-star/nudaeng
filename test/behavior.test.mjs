@@ -20,7 +20,7 @@ const { start } = await import('../play.mjs'), { model } = await import('../tool
 const it = await model(globalThis.MODEL ?? 'nudaeng'), pet = start(it, { desk: true, room: H / SCALE, floorRoom: 4, away: 180, reach: 26 / SCALE, slack: 5 / SCALE });
 
 const send = (type, [x, y]) => { for (const f of heard[(type === 'pointerdown' ? 'stage ' : 'window ') + type]) f({ clientX: x, clientY: y, pointerType: 'mouse', preventDefault() {} }); };
-const run = (seconds) => { for (let i = 0; i < seconds * 30; i++) { nextFrame(ms += 1000 / 30); assert.ok(!/NaN|undefined/.test(layers.map((layer) => layer.innerHTML + (layer.transform ?? '')).join('')), `a broken picture in "${pet.now()}"`); } };
+const run = (seconds) => { for (let i = 0; i < seconds * 30; i++) { nextFrame(ms += 1000 / 30); assert.ok(!/NaN|undefined/.test(layers.map((layer) => layer.innerHTML + (layer.transform ?? '')).join('').replace(/href="data:[^"]*"/g, '')), `a broken picture in "${pet.now()}"`); } };
 /** Where his feet are on the screen. */
 const feet = () => { const [, x, y] = layers[1].transform.match(/^translate\((\S+) ([^)]+)\)/).map(Number); return [(x + it.body.neck[0]) * SCALE, (y + it.body.feet) * SCALE]; };
 function drag(to) {

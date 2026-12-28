@@ -25,7 +25,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "${{ matrix.name == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}" }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: app }
+        with: { workspaces: app, cache-on-failure: true }
       - run: npm ci
       - run: npm test
       - run: npx tauri build ${{ matrix.args }}

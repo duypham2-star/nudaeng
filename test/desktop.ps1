@@ -47,31 +47,31 @@ function Find($name) {
   [pscustomobject]@{ Left = $m.Minimum; Right = $m.Maximum; X = [int]$m.Average; Top = $n.Minimum; Bottom = $n.Maximum; Y = [int]$n.Average; Count = $xs.Count }
 }
 function Owner($x, $y) { $id = 0; [void][Win]::GetWindowThreadProcessId([Win]::GetAncestor([Win]::WindowFromPoint([System.Drawing.Point]::new($x, $y)), 2), [ref]$id); $id }
-function Move($x, $y) { [void][Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 25 }
+function Point($x, $y) { [void][Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 25 }
 function Down { [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
 function Up { [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
-function Drag($x1, $y1, $x2, $y2) { Move $x1 $y1; Start-Sleep -Milliseconds 400; Down; for ($i = 1; $i -le 24; $i++) { Move ([int]($x1 + ($x2 - $x1) * $i / 24)) ([int]($y1 + ($y2 - $y1) * $i / 24)) }; Start-Sleep -Milliseconds 400; Up; Start-Sleep 2 }
+function Drag($x1, $y1, $x2, $y2) { Point $x1 $y1; Start-Sleep -Milliseconds 400; Down; for ($i = 1; $i -le 24; $i++) { Point ([int]($x1 + ($x2 - $x1) * $i / 24)) ([int]($y1 + ($y2 - $y1) * $i / 24)) }; Start-Sleep -Milliseconds 400; Up; Start-Sleep 2 }
 
-Move 300 300
+Point 300 300
 $pet = Start-Process $App -PassThru; Start-Sleep 8
 try {
   $front = [Win]::GetForegroundWindow()
   $a = Find '1-start'; Check 'he is on the right edge' ($a -and $a.Right -ge $work.Right - 8)
   Check 'the window behind gets clicks beside him' ((Owner 300 300) -eq $green.Id)
-  Move 300 300; Down; Up; Start-Sleep 1; Check 'a click beside him arrives behind' ((Test-Path $log) -and (Get-Content $log).Count -ge 1)
+  Point 300 300; Down; Up; Start-Sleep 1; Check 'a click beside him arrives behind' ((Test-Path $log) -and (Get-Content $log).Count -ge 1)
   $clicks = @(Get-Content $log -ErrorAction Ignore).Count
 
   Drag $a.X $a.Y ([int]($work.Width / 2)) ([int]($work.Height / 2))
   Check 'grabbing him does not click the window behind' (@(Get-Content $log -ErrorAction Ignore).Count -eq $clicks)
-  Move 300 300; Start-Sleep 1
+  Point 300 300; Start-Sleep 1
   $b = Find '2-dropped'; Check 'he drops to the floor in the middle' ($b -and [Math]::Abs($b.X - $work.Width / 2) -lt 120 -and $b.Bottom -ge $work.Bottom - 14)
-  Drag $b.X ($b.Top + 60) 3 ([int]($work.Height / 2)); Move 600 300; Start-Sleep 1
+  Drag $b.X ($b.Top + 60) 3 ([int]($work.Height / 2)); Point 600 300; Start-Sleep 1
   $c = Find '3-left'; Check 'he holds the left edge' ($c -and $c.Left -le 6)
-  Drag ($c.Left + 14) $c.Y ([int]($work.Width / 2)) 4; Move 200 600; Start-Sleep 1
+  Drag ($c.Left + 14) $c.Y ([int]($work.Width / 2)) 4; Point 200 600; Start-Sleep 1
   $d = Find '4-top'; Check 'he hangs from the top edge' ($d -and $d.Top -le 12)
   Session 'busy' ''; Start-Sleep 3; [void](Shot '5-busy')
   Session 'waiting' 'permission prompt'; Start-Sleep 4; [void](Shot '6-needs-you')
-  Move $d.X ($d.Top + 60); Start-Sleep -Milliseconds 500; [Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; [void](Shot '7-menu')
+  Point $d.X ($d.Top + 60); Start-Sleep -Milliseconds 500; [Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; [void](Shot '7-menu')
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Start-Sleep 1
   Check 'he is still running' (-not $pet.HasExited)
   $all = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $pet.Id -or ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -match 'nudaeng') }

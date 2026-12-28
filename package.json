@@ -1,0 +1,15 @@
+{
+  "name": "nudaeng",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tauri dev",
+    "build": "tauri build",
+    "test": "node --test",
+    "pictures": "node build-nudaeng.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

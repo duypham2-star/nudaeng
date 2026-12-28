@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Nudaeng</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#bubble{position:absolute;left:0;top:0;max-width:212px;width:max-content;opacity:0;pointer-events:none;transition:opacity .18s}
+#bubble.on{opacity:1}
+#bubble>div{position:relative;box-sizing:border-box;padding:6px 11px 7px;background:#fff;border:1.8px solid #120d08;border-radius:13px;font:600 13px/1.25 ui-rounded,"SF Pro Rounded","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#120d08;transform-origin:var(--tip) calc(100% + 9px)}
+#bubble[data-way=down]>div{transform-origin:var(--tip) -9px}
+#bubble.on>div{animation:pop .32s cubic-bezier(.3,1.6,.5,1)}
+#bubble i{position:absolute;left:var(--tip);bottom:-7px;width:9px;height:9px;margin-left:-6px;background:#fff;border:solid #120d08;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) skew(8deg,8deg)}
+#bubble[data-way=down] i{bottom:auto;top:-7px;border-width:1.8px 0 0 1.8px}
+@keyframes pop{from{transform:scale(.5)}}
+</style>
+<svg id="stage"></svg><div id="bubble"><div><span></span><i></i></div></div><p id="hint" hidden></p><div id="states" hidden></div>
+<script type="module" src="host.mjs"></script></html>

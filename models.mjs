@@ -1,5 +1,5 @@
 // Which variant he wears for every part. The left side is the alias that the code uses, the right side is a variant in parts.mjs.
-// To replace a part: change the value here, then run app/build.sh --run. A name that does not exist stops the build and lists the ones that do.
+// To replace a part: change the value here, then run npm start. A name that does not exist stops the build and lists the ones that do.
 const nudaeng = {
   // Colors
   fur: 'cream',

@@ -1,42 +1,55 @@
 # Nudaeng
 
-A small dog that lives on the Mac desktop. He shows what the running Claude Code sessions do, holds on to the edges of the screen, and reacts when you play with him.
+A small dog that lives on your desktop, on macOS and Windows. He shows what your running Claude Code sessions do, holds on to the edges of the screen, and reacts when you play with him.
 
 ![All his states](out/nudaeng/board.png)
 
 This is an unofficial fan project. The character Nudaeng (누댕이) belongs to namjag, who has no part in this repository. Please do not reuse or sell the drawings of him.
 
-## Start him
+## Get him
 
-Download or clone this repository, then run this in its folder:
+Download the newest version from [Releases](../../releases/latest):
 
-```sh
-app/build.sh --run
-```
+| System | File | First start |
+| --- | --- | --- |
+| macOS 12 or later | `.dmg` | The app is not signed by Apple. Try to open it once, then go to System Settings > Privacy & Security and click **Open Anyway** |
+| Windows 10 or 11 | `-setup.exe` | The app is not signed by Microsoft. Click **More info**, then **Run anyway** |
 
-This builds `app/Nudaeng.app` and starts it. It needs macOS 14 or later, the Xcode command line tools and Node. Right-click him, or click his face in the menu bar, for his size, the edges, every state, and **Quit**. He does not start by himself when you log in.
+Right-click him, or click his face in the menu bar or the taskbar corner, for his size, the edges, every state, and **Quit**. He does not start by himself when you log in.
 
 ## How he knows what Claude does
 
-He only reads files on this Mac:
+He only reads the files that Claude Code itself keeps in its folder, `~/.claude` or `CLAUDE_CONFIG_DIR`. There is nothing to set up, and nothing leaves your computer.
 
 | What | Where |
 | --- | --- |
-| Prompts, tools, questions, ends and errors | `~/Library/Application Support/Blobkin/events/<day>.jsonl` |
-| Subagents, interruptions and compaction | `~/.claude/projects/` |
+| Which sessions work, wait for you, or are idle | `sessions/<process>.json` |
+| The last tool, helpers, errors, interruptions and compaction | `projects/<project>/<session>.jsonl` |
 
-The Claude helper of [Blobkin](https://github.com/hailq/blobkin) writes the first file. Switch it on once in Blobkin's settings. Blobkin itself does not have to run. Without the helper he still lives on the desktop, but he does not follow Claude.
+He needs a recent Claude Code that writes a `status` for every session. These files are not an official interface, so a later version of Claude Code can change them. On Windows he does not see sessions that run inside WSL.
 
-Two limits: "Low on cookies" never starts by itself, because nothing records how much of the plan is left. "Sweeping" shows only after a conversation was compacted.
+Two limits: "Low on cookies" never starts by itself, because nothing records how much of the plan is left. "Cleaning up" shows only after a conversation was compacted.
+
+## Build him yourself
+
+You need [Node](https://nodejs.org) 22 and [Rust](https://rustup.rs). macOS also needs the Xcode command line tools, and Windows the Visual Studio C++ build tools.
+
+```sh
+npm install
+npm start       # run him from the source
+npm test        # test the drawings, the behavior and what he makes of Claude's sessions
+npm run build   # make the app and the installer for the system you are on
+```
+
+GitHub builds and tests both systems on every push. A tag such as `v1.0.0` also makes a release.
 
 ## Draw everything again
 
 ```sh
-node build-nudaeng.mjs          # all GIFs, the board and the page, about 30 seconds
-node build-nudaeng.mjs --page   # only the page and the script for the app
+npm run pictures
 ```
 
-The first command also needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg`. The results go to `out/nudaeng/`. Open `play.html` there to play with him in a browser.
+This makes a GIF of every state, the board, and a page to play with him in a browser, `play.html`. It takes about 30 seconds and needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg`. The results go to `out/nudaeng/`.
 
 ## Change a part, or the whole model
 
@@ -63,7 +76,7 @@ export const CURRENT = 'nudaeng';
 | Add a model | Add a line to `MODELS`, with only the parts that differ |
 | Swap the model | Change `CURRENT` |
 
-Then run `app/build.sh --run`. A name that does not exist stops the build, and the message lists the names that do.
+Then run `npm start`. A name that does not exist stops the build, and the message lists the names that do.
 
 The code uses only the alias, as in `part.bat(angle)`. A new variant must take the same values as the one it replaces, and use the same coordinates. The sitting pose (`seated`) has its own head, so other ears or eyes do not show there.
 
@@ -74,12 +87,14 @@ The code uses only the alias, as in `part.bat(angle)`. A new variant must take t
 | `models.mjs` | Which variant every part has, for each model |
 | `parts.mjs` | The drawings: every part with its variants |
 | `nudaeng.mjs` | What he does: 20 states and 4 edges |
-| `draw.mjs` | Tools for time, bending paths and outlines |
 | `nudaeng-play.mjs` | Behavior: walking, dragging, petting, edges, reactions |
-| `build-nudaeng.mjs` | Writes the GIFs, the board, the page and `app/pet.js` |
-| `app/main.swift` | The window, the pointer, the menu, sizes |
-| `app/Claude.swift` | Turns Claude's events into a state and a line to say |
-| `app/Bubble.swift` | The speech bubble |
-| `app/Picture.swift` | Draws the SVG on the screen |
-| `app/shim.js` | The browser functions that the behavior file needs inside the app |
+| `claude.mjs` | Turns Claude's sessions into a state and a line to say |
+| `draw.mjs` | Tools for time, bending paths and outlines |
+| `app/host.mjs`, `app/index.html` | The page inside the app: pointer, speech bubble, menu |
+| `app/src/main.rs` | The window, the pointer and the menu of the system |
+| `app/src/claude.rs` | Reads Claude's sessions |
+| `build-nudaeng.mjs` | Makes the pictures, and collects the page for the app |
+| `test/` | The tests, with one that plays with him on a real Windows desktop |
 | `dog.mjs`, `build.mjs` | Three earlier dogs of our own design |
+
+Only `app/src/` knows on which system he runs. Everything else is the same code on macOS and Windows.

@@ -93,7 +93,7 @@ function follow(e) {
   const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) * width / r.width, y = (e.clientY - r.top) * width / r.width, dx = x - pointer.x;
   const gone = Math.max(0.008, clock - pointer.moved), blend = Math.min(1, gone * 30);
   pointer.vx += ((x - pointer.x) / gone - pointer.vx) * blend; pointer.vy += ((y - pointer.y) / gone - pointer.vy) * blend;
-  Object.assign(pointer, { x, y, here: e.clientY < r.bottom, moved: clock }); lastTouch = clock;
+  Object.assign(pointer, { x, y, here: PET.desk || e.clientY < r.bottom, moved: clock }); lastTouch = clock;
   return dx;
 }
 function poke(where) {
@@ -136,7 +136,7 @@ function release() {
 }
 addEventListener('pointerup', (e) => { follow(e); release(); });
 addEventListener('pointercancel', release);
-document.addEventListener('pointerleave', () => { pointer.here = false; });
+if (!PET.desk) document.addEventListener('pointerleave', () => { pointer.here = false; });
 addEventListener('keydown', (e) => { const name = Object.keys(states)[+e.key - 1]; if (name && !e.metaKey && !e.ctrlKey) play(name); });
 
 // ---- Movement ----
@@ -209,7 +209,7 @@ function draw(dt) {
   };
   const body = mode === 'held' ? inside('held', 0, hand) : state === 'peek' && atEdge ? inside(side, t % 4.8, { ...hand, follow: side === 'top' ? attention : 0, tilt: 0, lean: 0, wall: false, out }) : goal !== null && free() ? inside(state === 'carry' ? 'carry' : 'walk', steps % states.walk.seconds, hand) : state === 'walk' ? inside('idle', t % states.idle.seconds, hand) : inside(state, t % states[state].seconds, hand), up = clamp((floor - dog.y) / 500), [px, py] = plate();
   const edge = state === 'peek' && atEdge && mode === 'ground', place = edge ? `translate(${{ left: 0, right: width - EDGES.right, top: dog.x - 200, bottom: dog.x - 200 }[side]} ${{ left: dog.y - FEET, right: dog.y - FEET, top: -EDGES.top, bottom: floor + FLOOR_ROOM - EDGES.bottom }[side]})` : `translate(${dog.x - SCRUFF[0]} ${dog.y - FEET}) rotate(${dog.angle} ${SCRUFF})${face > 0 ? '' : ` translate(${2 * MIRROR} 0) scale(-1 1)`}`;
-  const shadow = edge || (state === 'cheer' && mode === 'ground') ? '' : `<ellipse cx="${dog.x - 215 + (state === 'toilet' && mode !== 'held' ? 285 : face > 0 ? 182 : 2 * MIRROR - 182)}" cy="${floor + 3}" rx="${(state === 'toilet' ? 125 : 104) * (1 - 0.5 * up)}" ry="${8 * (1 - 0.5 * up)}" fill="#120d08" opacity="${0.16 * (1 - 0.6 * up)}"/>`;
+  const shadow = edge || (state === 'cheer' && mode === 'ground') ? '' : `<ellipse pointer-events="none" cx="${dog.x - 215 + (state === 'toilet' && mode !== 'held' ? 285 : face > 0 ? 182 : 2 * MIRROR - 182)}" cy="${floor + 3}" rx="${(state === 'toilet' ? 125 : 104) * (1 - 0.5 * up)}" ry="${8 * (1 - 0.5 * up)}" fill="#120d08" opacity="${0.16 * (1 - 0.6 * up)}"/>`;
   const dish = `<ellipse cx="${px}" cy="${py}" rx="74" ry="13" fill="#fff" stroke="#120d08" stroke-width="6"/>` + part.cookie.whole(px - 26, py - 34, -14) + part.cookie.whole(px + 30, py - 32, 40) + part.cookie.whole(px + 2, py - 66, 170) + line(`M${px - 62} ${py + 2}Q${px} ${py + 16} ${px + 62} ${py + 2}`, 5);
   stage.innerHTML = `${PET.desk ? '' : `<rect x="-50" y="${floor - 34}" width="${width + 100}" height="400" fill="#c6dccf"/>`}${shadow}${PET.desk ? '' : dish}<g transform="${place}">${body}</g>${bits.map(drawBit).join('')}${carried ? part.cookie.whole(pointer.x, pointer.y, 8 * Math.sin(clock * 5)) : ''}`;
   const over = pointer.here && touched();
@@ -222,8 +222,9 @@ for (const [name, { title }] of Object.entries(states)) {
 play('idle'); resize(); new ResizeObserver(resize).observe(stage); dog.push = 0;
 let last = performance.now();
 requestAnimationFrame(function frame(now) {
+  if (now - last < (PET.pace?.() ?? 0)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(PET.desk ? 0.07 : 0.033, Math.max(0.001, (now - last) / 1000)); last = now; clock += dt;
-  move(dt); draw(dt); requestAnimationFrame(frame);
+  move(dt); draw(dt); PET.drawn?.(); requestAnimationFrame(frame);
 });
 
 /** What the desktop app calls. */

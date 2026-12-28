@@ -1,0 +1,83 @@
+# Starts the app on a real Windows desktop, plays with him by moving the real pointer, and checks what happens. The pictures go to screens/.
+param([string]$App)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class Win {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(System.Drawing.Point p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+}
+'@ -ReferencedAssemblies System.Drawing, System.Drawing.Primitives, System.Runtime.InteropServices, System.Runtime
+[void][Win]::SetProcessDPIAware()
+New-Item -ItemType Directory -Force screens | Out-Null
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen; $work = $screen.WorkingArea
+$failed = 0
+function Check($what, $ok) { if ($ok) { "ok      $what" } else { "FAILED  $what"; $script:failed++ } }
+
+# A plain green window covers the desktop, so he is easy to find on a picture and clicks beside him have a place to go.
+$log = Join-Path $env:TEMP 'behind.txt'; Remove-Item $log -ErrorAction Ignore
+$behind = @"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+`$f = New-Object System.Windows.Forms.Form; `$f.BackColor = 'Lime'; `$f.FormBorderStyle = 'None'; `$f.WindowState = 'Maximized'
+`$f.Add_MouseDown({ Add-Content '$log' 'click' }); [System.Windows.Forms.Application]::Run(`$f)
+"@
+$green = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($behind)))
+Start-Sleep 4
+
+# A session of this very process, so that he has something to follow.
+$claude = Join-Path $env:USERPROFILE '.claude'; New-Item -ItemType Directory -Force "$claude/sessions", "$claude/projects/demo" | Out-Null
+function Session($status, $for) { @{ pid = $PID; sessionId = 'demo'; cwd = 'C:\work\demo-shop'; status = $status; waitingFor = $for; promptedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() } | ConvertTo-Json | Set-Content "$claude/sessions/$PID.json" }
+
+function Shot($name) {
+  $b = New-Object System.Drawing.Bitmap $screen.Bounds.Width, $screen.Bounds.Height
+  $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($screen.Bounds.Location, [System.Drawing.Point]::Empty, $screen.Bounds.Size); $g.Dispose(); $b.Save("$PWD/screens/$name.png"); $b
+}
+# His fur color, and where it is on the screen.
+function Find($name) {
+  $b = Shot $name; $xs = @(); $ys = @()
+  for ($y = 0; $y -lt $work.Bottom; $y += 3) { for ($x = 0; $x -lt $work.Right; $x += 3) { $c = $b.GetPixel($x, $y); if ([Math]::Abs($c.R - 228) -lt 5 -and [Math]::Abs($c.G - 200) -lt 5 -and [Math]::Abs($c.B - 150) -lt 5) { $xs += $x; $ys += $y } } }
+  $b.Dispose(); if ($xs.Count -lt 40) { return $null }
+  $m = $xs | Measure-Object -Minimum -Maximum -Average; $n = $ys | Measure-Object -Minimum -Maximum -Average
+  [pscustomobject]@{ Left = $m.Minimum; Right = $m.Maximum; X = [int]$m.Average; Top = $n.Minimum; Bottom = $n.Maximum; Y = [int]$n.Average; Count = $xs.Count }
+}
+function Owner($x, $y) { $id = 0; [void][Win]::GetWindowThreadProcessId([Win]::GetAncestor([Win]::WindowFromPoint([System.Drawing.Point]::new($x, $y)), 2), [ref]$id); $id }
+function Move($x, $y) { [void][Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 25 }
+function Down { [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+function Up { [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+function Drag($x1, $y1, $x2, $y2) { Move $x1 $y1; Start-Sleep -Milliseconds 400; Down; for ($i = 1; $i -le 24; $i++) { Move ([int]($x1 + ($x2 - $x1) * $i / 24)) ([int]($y1 + ($y2 - $y1) * $i / 24)) }; Start-Sleep -Milliseconds 400; Up; Start-Sleep 2 }
+
+Move 300 300
+$pet = Start-Process $App -PassThru; Start-Sleep 8
+try {
+  $front = [Win]::GetForegroundWindow()
+  $a = Find '1-start'; Check 'he is on the right edge' ($a -and $a.Right -ge $work.Right - 8)
+  Check 'the window behind gets clicks beside him' ((Owner 300 300) -eq $green.Id)
+  Move 300 300; Down; Up; Start-Sleep 1; Check 'a click beside him arrives behind' ((Test-Path $log) -and (Get-Content $log).Count -ge 1)
+  $clicks = @(Get-Content $log -ErrorAction Ignore).Count
+
+  Drag $a.X $a.Y ([int]($work.Width / 2)) ([int]($work.Height / 2))
+  Check 'grabbing him does not click the window behind' (@(Get-Content $log -ErrorAction Ignore).Count -eq $clicks)
+  Move 300 300; Start-Sleep 1
+  $b = Find '2-dropped'; Check 'he drops to the floor in the middle' ($b -and [Math]::Abs($b.X - $work.Width / 2) -lt 120 -and $b.Bottom -ge $work.Bottom - 14)
+  Drag $b.X ($b.Top + 60) 3 ([int]($work.Height / 2)); Move 600 300; Start-Sleep 1
+  $c = Find '3-left'; Check 'he holds the left edge' ($c -and $c.Left -le 6)
+  Drag ($c.Left + 14) $c.Y ([int]($work.Width / 2)) 4; Move 200 600; Start-Sleep 1
+  $d = Find '4-top'; Check 'he hangs from the top edge' ($d -and $d.Top -le 12)
+  Session 'busy' ''; Start-Sleep 3; [void](Shot '5-busy')
+  Session 'waiting' 'permission prompt'; Start-Sleep 4; [void](Shot '6-needs-you')
+  Move $d.X ($d.Top + 60); Start-Sleep -Milliseconds 500; [Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; [void](Shot '7-menu')
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Start-Sleep 1
+  Check 'he is still running' (-not $pet.HasExited)
+  $all = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $pet.Id -or ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -match 'nudaeng') }
+  $t0 = ($all | ForEach-Object { (Get-Process -Id $_.ProcessId -ErrorAction Ignore).CPU } | Measure-Object -Sum).Sum; Start-Sleep 10
+  $t1 = ($all | ForEach-Object { (Get-Process -Id $_.ProcessId -ErrorAction Ignore).CPU } | Measure-Object -Sum).Sum
+  $memory = ($all | ForEach-Object { (Get-Process -Id $_.ProcessId -ErrorAction Ignore).PrivateMemorySize64 } | Measure-Object -Sum).Sum / 1MB
+  'uses {0:n1}% of one core and {1:n0} MB in {2} processes, on a machine without a graphics card' -f (($t1 - $t0) * 10), $memory, @($all).Count
+} finally { Stop-Process -Id $pet.Id, $green.Id -Force -ErrorAction Ignore; Remove-Item "$claude/sessions/$PID.json" -ErrorAction Ignore }
+if ($failed) { exit 1 }

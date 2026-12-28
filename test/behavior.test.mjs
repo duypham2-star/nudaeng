@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// The few browser parts that the behavior file uses, at the size of a normal screen.
+const W = 1728, H = 1050, SCALE = 0.238, heard = {}, hears = (where) => (type, f) => { (heard[where + type] ??= []).push(f); };
+const node = () => ({ style: {}, dataset: {}, children: [], textContent: '', addEventListener() {}, setAttribute() {}, append(child) { this.children.push(child); } });
+const stage = Object.assign(node(), { innerHTML: '', addEventListener: hears('stage '), getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H, bottom: H }) });
+let nextFrame, ms = 0;
+Object.assign(globalThis, {
+  PET: { desk: true, room: H / SCALE, floorRoom: 4, away: 180, reach: 26 / SCALE, slack: 5 / SCALE }, addEventListener: hears('window '), ResizeObserver: class { observe() {} }, requestAnimationFrame: (f) => { nextFrame = f; },
+  document: { querySelector: (q) => (q === '#stage' ? stage : node()), createElement: node, addEventListener() {} },
+});
+Object.defineProperty(globalThis, 'performance', { value: { now: () => 0 } });
+await import('../nudaeng-play.mjs');
+
+const send = (type, [x, y]) => { for (const f of heard[(type === 'pointerdown' ? 'stage ' : 'window ') + type]) f({ clientX: x, clientY: y, pointerType: 'mouse', preventDefault() {} }); };
+const run = (seconds) => { for (let i = 0; i < seconds * 30; i++) { nextFrame(ms += 1000 / 30); assert.ok(!/NaN|undefined/.test(stage.innerHTML), `a broken picture in "${pet.now()}"`); } };
+/** Where his feet are on the screen. */
+const feet = () => { const [, x, y] = stage.innerHTML.match(/<g transform="translate\((\S+) ([^)]+)\)/).map(Number); return [(x + 215) * SCALE, (y + 531) * SCALE]; };
+function drag(to) {
+  pet.play('idle'); run(2); const [x, y] = feet(), from = [x, y - 60];
+  send('pointermove', from); run(0.1); send('pointerdown', from);
+  for (let i = 1; i <= 15; i++) { send('pointermove', from.map((f, j) => f + (to[j] - f) * i / 15)); run(0.034); }
+  assert.equal(pet.now(), 'held'); run(0.4); send('pointerup', to); run(2.5);
+}
+
+for (const [edge, to] of Object.entries({ left: [4, 500], right: [W - 4, 400], top: [800, 6], bottom: [700, H - 4] })) {
+  test(`holds the ${edge} edge, and keeps it while Claude works`, () => { drag(to); assert.equal(pet.now(), `edge ${edge}`); for (const state of ['focus', 'wave', 'idle']) { pet.work(state); run(1); assert.equal(pet.now(), `edge ${edge}`); } });
+}
+test('drops to the floor', () => { drag([900, 400]); assert.equal(pet.now(), 'idle'); const [x, y] = feet(); assert.ok(Math.abs(x - 900) < 60 && y > H - 6, `he is at ${x}, ${y}`); });
+test('shows every state that Claude can ask for', () => { for (const name of pet.groups.flatMap((g) => g.names)) { pet.work(name); run(5); assert.equal(pet.now(), name); } pet.work('idle'); });
+test('eats a cookie and goes back', () => { run(1); pet.feed(); run(0.5); assert.equal(pet.now(), 'hungry'); run(4); assert.equal(pet.now(), 'idle'); });
+test('comes when called', () => { pet.call(300); run(12); assert.ok(Math.abs(feet()[0] - 300) < 40); });
+test('a click makes him talk, and an answer that is needed stays', () => { pet.must('shop needs your answer'); run(6); assert.equal(pet.says(), 'shop needs your answer'); const [x, y] = feet(); send('pointermove', [x, y - 40]); send('pointerdown', [x, y - 40]); send('pointerup', [x, y - 40]); run(0.2); assert.notEqual(pet.says(), 'shop needs your answer'); run(4); assert.equal(pet.says(), 'shop needs your answer'); pet.must(''); });
+test('falls asleep when you are away, and wakes up', () => { pet.play('idle'); send('pointermove', [10, 10]); run(260); assert.equal(pet.now(), 'nap'); send('pointermove', [500, 500]); run(2); assert.notEqual(pet.now(), 'nap'); });

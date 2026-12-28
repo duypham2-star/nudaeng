@@ -1,7 +1,7 @@
 // node build-nudaeng.mjs: draws every state as a looping GIF with a clear background in out/nudaeng/, all of them on one board, board.gif and board.png, and the page to play with him, play.html.
 // Add --page to write only the page.
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -66,7 +66,9 @@ for (const name of names) writeFileSync(join(out, `${name}.svg`), svg(name));
 /** All files in one script, because a browser refuses to load modules from disk. */
 const source = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace(/^export /gm, '');
 const script = `${['draw.mjs', 'parts.mjs', 'models.mjs', 'nudaeng.mjs'].map(source).join('\n')}\n{\n${source('nudaeng-play.mjs')}\n}`;
-writeFileSync(new URL('app/pet.js', import.meta.url), `${readFileSync(new URL('app/shim.js', import.meta.url), 'utf8')}\n${script}\n`);
+/** The app loads the same files as they are. */
+mkdirSync(new URL('app/ui/', import.meta.url), { recursive: true });
+for (const file of ['app/index.html', 'app/host.mjs', 'claude.mjs', 'draw.mjs', 'parts.mjs', 'models.mjs', 'nudaeng.mjs', 'nudaeng-play.mjs']) copyFileSync(new URL(file, import.meta.url), new URL(`app/ui/${file.split('/').at(-1)}`, import.meta.url));
 writeFileSync(join(out, 'play.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nudaeng</title>
 <style>
 body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#dcebe4;color:#120d08;font:500 16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}

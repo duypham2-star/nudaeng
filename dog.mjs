@@ -27,7 +27,7 @@ const prop = {
   bubble: () => part('bubble', '312,216', `<circle cx="342" cy="232" r="25" fill="#cfe9f7" fill-opacity=".85" stroke="${INK}" stroke-width="5"/>` + line('M350 219Q358 224 358 232', 4)) + line('M432 116H456L432 142H458', 7) + line('M480 66H512L480 100H514', 8),
 };
 
-/** What each mood of Blobkin looks like. The face hardly changes: arms and props do the talking. */
+/** What each mood looks like. The face hardly changes: arms and props do the talking. */
 const POSES = {
   idle: {}, wave: { right: 'up', back: () => line('M544 214Q556 236 552 262M572 202Q588 236 582 270', 7) },
   focus: { left: 'desk', right: 'desk', front: (o) => prop.laptop(o.prop), side: prop.mug },

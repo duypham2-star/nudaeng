@@ -1,0 +1,249 @@
+// The page where he reacts to the pointer. build-nudaeng.mjs puts this file and nudaeng.mjs into one page that opens from disk.
+import { EDGES, GROUPS, SPEED, at, box, clamp, cookie, inside, keys, line, show, states } from './nudaeng.mjs';
+
+/** The desktop app sets this before it runs the file. On the page it is empty. */
+const PET = globalThis.PET ?? {}, AWAY = PET.away ?? 25;
+const stage = document.querySelector('#stage'), hint = document.querySelector('#hint'), menu = document.querySelector('#states');
+/** Where his neck is held, in his own coordinates. His feet are at 531. */
+const SCRUFF = [215, 95], FEET = 531, GRAVITY = 4200, FLOOR_ROOM = PET.floorRoom ?? 70;
+const HINT = 'Pet his head, poke him, pick him up, shake him, give him a cookie, or click the floor to call him.', FLY_HINT = 'You are the fly now. Go near the bat.', PEEK_HINT = 'Drag him to any edge of the window and he holds on. Come close and he looks out. Click to bring him back.';
+
+let width = 1000, floor = 700, clock = 0, state = 'idle', began = 0, ends = Infinity, next = 'idle', mode = 'ground', lastTouch = 0, dozing = false;
+let press = null, carried = false, petted = 0, pokes = [], swing = -9, flatUntil = -9, landed = -9, ready = 0, attention = 0, headTurn = 0, startled = -9;
+/** Where he is walking to, how far his legs have got, how fast he goes, and which way he faces. */
+let goal = null, steps = 0, pace = 1, face = 1, called = -9;
+/** Holding an edge: which edge of the window, whether he is there yet, and how far he leans out. Shaking: the last turns of the hand, and when he got dizzy. */
+let side = 'right', atEdge = false, out = 0, shakes = [], woozy = -9;
+const dog = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, squash: 0, push: 0, belly: 0 }, look = [0, 0], bits = [];
+const pointer = { x: 0, y: 0, vx: 0, vy: 0, here: false, moved: -9 };
+
+function resize() {
+  const r = stage.getBoundingClientRect(), before = width;
+  width = Math.max(640, (PET.room ?? 800) * r.width / r.height);
+  const tall = width * r.height / r.width;
+  floor = tall - FLOOR_ROOM;
+  stage.setAttribute('viewBox', `0 0 ${width} ${tall}`);
+  dog.x = dog.x ? dog.x * width / before : PET.desk ? width - 420 : width / 2 + 10;
+  if (mode === 'ground') dog.y = floor;
+}
+const plate = () => [Math.min(width - 95, width / 2 + 340), floor + 6];
+
+/** What he says. `must` is a line from Claude that stays until it is dealt with. Only the desktop app shows it. */
+let words = { text: '', ends: 0 }, must = '', chuckled = -99;
+const talk = (text, seconds = 2.5) => { words = { text, ends: clock + seconds }; };
+const one = (...lines) => lines[Math.floor(Math.random() * lines.length)];
+/** Where his bubble points, in units of the window, and on which side of him it goes. */
+function mouth() {
+  if (state === 'peek' && atEdge && mode === 'ground') return { left: [190 + 72 * out, dog.y - FEET + 98, 'right'], right: [width - 190 - 72 * out, dog.y - FEET + 98, 'left'], top: [dog.x, FEET - EDGES.top + 14, 'down'], bottom: [dog.x + 10, floor + FLOOR_ROOM - FEET + 390 - 130 * out, 'up'] }[side];
+  return [dog.x - (face > 0 ? 5 : 40), dog.y - ({ cheer: 625, build: 545, think: 545, toilet: 560, helper: 530, dizzy: 530 }[mode === 'held' ? '' : state] ?? 480), 'up'];
+}
+/** What he goes back to. On the desktop Claude decides it, on the page it is always idle. */
+let work = 'idle';
+const swatting = () => state === 'debug' && !(PET.desk && ends === Infinity);
+/** Changes what he does. `until` and `then` make it a visit that ends by itself. */
+function play(name, { from = 0, until = Infinity, then = name } = {}) {
+  if (state === 'peek' && atEdge) leaveEdge();
+  atEdge = false; out = 0;
+  state = name; began = clock - from; ends = clock + until - from; next = then; dog.push -= 1.1; dozing = false; goal = null;
+  if (name === 'peek') { side = dog.x < width / 2 ? 'left' : 'right'; goal = side === 'left' ? -140 : width + 140; pace = 1.8; }
+  else if (!['idle', 'walk', 'carry'].includes(name)) face = 1;
+  hint.textContent = name === 'debug' ? FLY_HINT : name === 'peek' ? PEEK_HINT : HINT;
+  for (const b of menu.children) b.setAttribute('aria-pressed', String(b.dataset.state === (ends === Infinity ? name : then)));
+}
+/** The edge under the pointer, if any. */
+const edgeAt = () => (pointer.x < (PET.reach ?? 70) ? 'left' : pointer.x > width - (PET.reach ?? 70) ? 'right' : pointer.y < (PET.reach ?? 60) ? 'top' : pointer.y > floor + FLOOR_ROOM - (PET.reach ?? 48) ? 'bottom' : null);
+function hold(edge) {
+  play('peek'); goal = null; side = edge; atEdge = true; mode = 'ground'; dog.vx = dog.vy = dog.angle = dog.spin = 0; face = 1;
+  dog.y = edge === 'left' || edge === 'right' ? Math.max(480, Math.min(floor, pointer.y + 230)) : floor; dog.x = Math.max(190, Math.min(width - 190, dog.x));
+}
+/** Lets go of the edge, close to where he was. */
+function leaveEdge() {
+  if (side === 'left' || side === 'right') { dog.x = side === 'left' ? 165 : width - 165; face = side === 'left' ? 1 : -1; }
+  if (side === 'top') dog.y = FEET - EDGES.top;
+  mode = dog.y < floor ? 'air' : 'ground'; dog.vx = dog.vy = 0;
+  if (side === 'bottom') hop(700);
+}
+/** How far the pointer is from where he holds on. */
+const edgeGap = () => (side === 'left' || side === 'right' ? Math.hypot(pointer.x - (side === 'left' ? 0 : width), 0.6 * (pointer.y - dog.y + 260)) : side === 'top' ? Math.hypot(0.9 * (pointer.x - dog.x), 0.6 * (pointer.y - 230)) : Math.hypot(0.9 * (pointer.x - dog.x), pointer.y - floor - FLOOR_ROOM));
+/** He falls asleep in steps, and wakes with a jump. */
+const sleep = () => { play('doze', { from: 0.1, until: 3.7, then: 'nap' }); dozing = true; };
+const wake = () => play('doze', { from: 3.8, until: 4.75, then: work === 'nap' ? 'idle' : work });
+const asleep = () => state === 'nap' || (state === 'doze' && dozing);
+const home = () => (ends === Infinity ? state : next);
+const hop = (speed) => { if (mode === 'ground') { mode = 'air'; dog.vy = -speed; } };
+const hearts = (count) => { for (let i = 0; i < count; i++) bits.push({ kind: 'heart', x: dog.x + (Math.random() - 0.5) * 190, y: dog.y - 440 + Math.random() * 40, vx: (Math.random() - 0.5) * 50, vy: -110 - Math.random() * 70, turn: (Math.random() - 0.5) * 40, age: 0, life: 1.3 }); };
+
+// ---- The pointer ----
+/** Facing left is the same drawing mirrored around the line x = MIRROR. */
+const MIRROR = 190;
+const own = () => { const x = pointer.x - dog.x + SCRUFF[0]; return [face > 0 ? x : 2 * MIRROR - x, pointer.y - dog.y + FEET]; };
+const free = () => mode === 'ground' && ends === Infinity && petted < 0.35;
+function walkTo(x, speed = 1.25) { goal = Math.max(150, Math.min(width - 150, x)); pace = speed; }
+function part() {
+  if (state === 'peek') return null;
+  const [x, y] = own(), within = (l, r, t, b) => x > l && x < r && y > t && y < b;
+  const [head, body] = state === 'toilet' ? [[45, 340, 45, 262], [45, 480, 262, 531]] : [[85, 328, 72, 236], [20, 342, 236, 531]];
+  return within(...head) ? 'head' : within(...body) ? 'body' : null;
+}
+const onPlate = () => !PET.desk && Math.hypot(pointer.x - plate()[0], pointer.y - plate()[1] + 30) < 80;
+const mouthGap = () => { const [x, y] = own(); return Math.hypot(x - 235, y - 220); };
+
+function follow(e) {
+  const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) * width / r.width, y = (e.clientY - r.top) * width / r.width, dx = x - pointer.x;
+  const gone = Math.max(0.008, clock - pointer.moved), blend = Math.min(1, gone * 30);
+  pointer.vx += ((x - pointer.x) / gone - pointer.vx) * blend; pointer.vy += ((y - pointer.y) / gone - pointer.vy) * blend;
+  Object.assign(pointer, { x, y, here: e.clientY < r.bottom, moved: clock }); lastTouch = clock;
+  return dx;
+}
+function poke(where) {
+  if (where === 'edge') { play(work); return; }
+  if (asleep()) { wake(); talk(one('I was not asleep.', 'Huh? What?')); return; }
+  talk(where === 'head' ? one('Hey!', 'Boop.') : one('That tickles.', 'My belly!', 'Hey!'), 1.8);
+  dog.push -= where === 'head' ? 2.4 : 1.8; headTurn += (own()[0] < 190 ? 1 : -1) * 9; startled = clock;
+  pokes = [...pokes.filter((p) => clock - p < 2.5), clock];
+  if (pokes.length >= 4) { pokes = []; talk('Where is that fly?', 4); play('debug', { until: 8, then: home() }); }
+}
+function feed() {
+  carried = false; talk(one('Yum!', 'A cookie!', 'More, please.'), 3); const after = home();
+  play('hungry', { from: 1.05, until: 3.15, then: ['hungry', 'nap', 'debug', 'doze', 'peek'].includes(after) ? (['hungry', 'nap', 'debug'].includes(work) ? 'idle' : work) : after });
+  dog.belly = Math.min(0.24, dog.belly + 0.04);
+}
+stage.addEventListener('pointerdown', (e) => {
+  follow(e); e.preventDefault();
+  if (state === 'peek' && atEdge && edgeGap() < (side === 'top' ? 200 : 110 + 190 * out)) press = { x: pointer.x, y: pointer.y, where: 'edge', touch: e.pointerType === 'touch' };
+  else if (onPlate() && !swatting()) carried = true;
+  else if (swatting()) { if (clock - swing > 0.75) swing = clock; }
+  else if (part()) press = { x: pointer.x, y: pointer.y, where: part(), touch: e.pointerType === 'touch' };
+  else if (!PET.desk && pointer.y > floor - 60) { if (state !== 'idle') play('idle'); walkTo(pointer.x, 1.6); called = clock; }
+});
+addEventListener('pointermove', (e) => {
+  const dx = follow(e);
+  if (press && mode !== 'held' && !(press.touch && press.where === 'head') && Math.hypot(pointer.x - press.x, pointer.y - press.y) > (PET.slack ?? 18)) { if (asleep() || state === 'peek') play(work === 'nap' ? 'idle' : work); mode = 'held'; talk(one('Whoa!', 'Where are we going?', 'I can walk, you know.')); goal = null; face = 1; shakes = []; }
+  if ((!press || press.touch) && !carried && mode === 'ground' && !swatting() && part() === 'head') petted = Math.min(1.3, petted + Math.abs(dx) / 420);
+  if (carried && asleep() && mouthGap() < 260) wake();
+  if (mode === 'held' && Math.abs(pointer.vx) > 500 && Math.sign(pointer.vx) !== shakes.at(-1)?.way) {
+    shakes = [...shakes.filter((s) => clock - s.at < 1.4), { way: Math.sign(pointer.vx), at: clock }];
+    if (shakes.length >= 5) woozy = clock;
+  }
+});
+function release() {
+  if (carried) { if (mouthGap() < 150) feed(); else { carried = false; bits.push({ kind: 'cookie', x: pointer.x, y: pointer.y, vx: 0, vy: 0, turn: 0, age: 0, life: 1.6 }); } }
+  if (mode === 'held' && edgeAt()) { mode = 'ground'; hold(edgeAt()); talk(one('Got it.', 'I live here now.', 'Holding on.')); }
+  else if (mode === 'held') { const old = clock - pointer.moved > 0.08; mode = 'air'; dog.vx = old ? 0 : clamp(Math.abs(pointer.vx) / 1500) * 1500 * Math.sign(pointer.vx); dog.vy = old ? 0 : Math.max(-1500, Math.min(900, pointer.vy)); }
+  else if (press && Math.hypot(pointer.x - press.x, pointer.y - press.y) <= (PET.slack ?? 18)) poke(press.where);
+  press = null;
+}
+addEventListener('pointerup', (e) => { follow(e); release(); });
+addEventListener('pointercancel', release);
+document.addEventListener('pointerleave', () => { pointer.here = false; });
+addEventListener('keydown', (e) => { const name = Object.keys(states)[+e.key - 1]; if (name && !e.metaKey && !e.ctrlKey) play(name); });
+
+// ---- Movement ----
+const ease = (from, to, speed, dt) => from + (to - from) * (1 - Math.exp(-speed * dt));
+function move(dt) {
+  dog.push += (-300 * dog.squash - 13 * dog.push) * dt; dog.squash = Math.max(-0.3, Math.min(0.22, dog.squash + dog.push * dt));
+  dog.belly = Math.max(0, dog.belly - 0.0015 * dt); headTurn = ease(headTurn, 0, 5, dt); petted = Math.max(0, petted - 0.75 * dt);
+  if (mode === 'held') {
+    const x = ease(dog.x, pointer.x, 22, dt), y = ease(dog.y, Math.min(floor + 10, pointer.y + FEET - SCRUFF[1]), 22, dt), speed = (x - dog.x) / dt;
+    dog.spin += (-70 * (dog.angle - Math.max(-55, Math.min(55, speed * 0.035))) - 5 * dog.spin) * dt; dog.x = x; dog.y = y;
+  } else {
+    dog.spin += (-160 * dog.angle - 16 * dog.spin) * dt;
+    if (mode === 'air') {
+      dog.vy += GRAVITY * dt; dog.y += dog.vy * dt; dog.x += dog.vx * dt;
+      if (dog.x < 130 || dog.x > width - 130) { dog.vx *= -0.5; dog.x = Math.max(130, Math.min(width - 130, dog.x)); }
+      if (dog.y >= floor) { dog.y = floor; dog.push -= Math.min(5, dog.vy / 420); if (dog.vy > 1300) { dog.vy *= -0.28; dog.vx *= 0.5; } else { mode = 'ground'; dog.vx = dog.vy = 0; if (clock - woozy < 3) { woozy = -9; talk('Everything is spinning...', 4.5); play('dizzy', { until: 4.8, then: home() }); } } landed = clock; }
+    }
+  }
+  dog.angle += dog.spin * dt;
+  if (free()) {
+    const gap = pointer.x - dog.x, away = Math.abs(gap) > 420, rested = clock - pointer.moved;
+    if (carried && ['idle', 'walk', 'hungry', 'wave', 'cheer', 'read', 'carry', 'peek'].includes(state) && mouthGap() > 230) { if (state !== 'idle' && state !== 'walk') play('idle'); walkTo(pointer.x - Math.sign(gap) * 60, 2); }
+    else if (state === 'idle' && goal === null) {
+      if (!PET.desk && pointer.here && away && rested > 0.7 && called < pointer.moved) { called = clock; walkTo(pointer.x - Math.sign(gap) * 230); }
+      else if (PET.desk ? Math.random() < 0.03 * dt : clock - lastTouch > 6 && Math.random() < 0.25 * dt) { if (Math.random() < 0.65) walkTo(PET.desk ? dog.x + (Math.random() - 0.5) * 2400 : 150 + Math.random() * (width - 300), 0.9); else play('read', { until: 9.6, then: 'idle' }); }
+    } else if ((state === 'walk' || state === 'carry') && goal === null) walkTo(dog.x > width / 2 ? 0 : width, 1);
+    if (goal !== null) {
+      const left = goal - dog.x, step = SPEED * pace * dt;
+      if (Math.abs(left) <= Math.max(step, 4)) { goal = null; dog.push -= 0.5; if (state === 'peek') { atEdge = true; began = clock; } }
+      else { face = Math.sign(left); dog.x += face * step; steps += pace * dt; }
+    }
+  }
+  if (state === 'peek' && atEdge) out = ease(out, (PET.desk && ['wave', 'cheer', 'debug'].includes(work)) || pointer.here && clock - pointer.moved < 8 && edgeGap() < 430 ? 1 : 0.1, 5, dt);
+  if (clock >= ends) { const fed = state === 'hungry', slept = dozing; play(next); dozing = slept && next === 'nap'; if (fed) { hop(760); hearts(5); } }
+  if (state === 'idle' && ends === Infinity && mode === 'ground' && goal === null && clock - lastTouch > AWAY) sleep();
+  else if (dozing && clock - lastTouch < 0.1 && (PET.desk || mouthGap() < 330)) wake();
+  if (petted > 0.35 && Math.random() < 3.2 * dt) hearts(1);
+  if (petted > 0.35 && clock - chuckled > 25) { chuckled = clock; talk(one('Hehe.', 'Right there.', 'Do not stop.')); }
+  for (const b of bits) { b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.kind === 'cookie') { b.vy += GRAVITY * 0.6 * dt; if (b.y > floor - 20) { b.y = floor - 20; b.vy *= -0.35; } b.turn += b.vy * 0.05 * dt; } }
+  bits.splice(0, bits.length, ...bits.filter((b) => b.age < b.life));
+}
+
+/** While you are the fly, he follows you and swings when you come near the bat. */
+function bug(dt) {
+  if (!swatting() || !pointer.here) return undefined;
+  const [x, y] = own(), near = x > 320 && x < 570 && y > 240 && y < 525, flat = clock < flatUntil;
+  if (near && !flat && clock - swing > 1.3) swing = clock;
+  const u = clock - swing;
+  ready = ease(ready, Math.hypot(x - 400, y - 380) < 420 ? -30 : 0, 8, dt);
+  if (u > 0.2 && u < 0.27 && !flat && x > 325 && x < 545 && y > 300 && y < 525) flatUntil = clock + 1.1;
+  return { x: flat ? Math.min(500, Math.max(380, x)) : x, y, flat, angle: u < 0.75 ? keys(u, [[0, ready], [0.12, -42], [0.22, 9], [0.4, 3], [0.75, ready]]) : ready, hit: clamp(1 - Math.abs(u - 0.32) / 0.16) };
+}
+
+// ---- Drawing ----
+const HEART = 'M0 14C-26 -4 -16 -22 -4 -17C-1 -16 0 -12 0 -10C0 -12 1 -16 4 -17C16 -22 26 -4 0 14Z';
+const drawBit = (b) => show(3 * (1 - b.age / b.life), b.kind === 'heart' ? at(b.x + 10 * Math.sin(b.age * 6), b.y, b.turn, box(HEART, '#ff8fa3', 4.5), Math.min(1, b.age * 6)) : cookie(b.x, b.y, b.turn));
+function draw(dt) {
+  const t = clock - began, [ox, oy] = own(), gap = [ox - 222, oy - 153], far = Math.hypot(...gap), bliss = petted > 0.35;
+  const watching = pointer.here && !['nap', 'doze', 'dizzy', 'read'].includes(state) && (carried || state === 'debug' || clock - pointer.moved < 3) && t > 0 && !(state === 'hungry' && ends < Infinity);
+  attention = ease(attention, watching ? 1 : 0, 9, dt);
+  look[0] = ease(look[0], 9 * gap[0] / Math.max(far, 170), 14, dt); look[1] = ease(look[1], 6 * gap[1] / Math.max(far, 170), 14, dt);
+  const toward = gap[0] / Math.max(far, 320), jump = clamp(1 - (clock - startled) / 0.25), shock = clamp(1 - (clock - landed) / 0.3);
+  const near = carried && mouthGap() < 300 ? 0.5 + 0.5 * Math.sin(clock * 14) : 0;
+  const hand = {
+    edge: PET.desk,
+    woozy: mode === 'held' && clock - woozy < 3 ? clock / 1.2 : undefined,
+    follow: attention, look, bliss: bliss && mode === 'ground', blink: Math.max(jump, shock), chew: near, bug: bug(dt),
+    tilt: attention * toward * (bliss ? 9 : 5) + headTurn, lean: attention * toward * 7 + (bliss ? 4 * Math.sin(clock * 7) : 0), stretch: dog.squash, belly: dog.belly - dog.squash * 0.7,
+    ears: (bliss ? 7 * Math.sin(clock * 14) : 0) + Math.max(-12, Math.min(26, -dog.push * 5 + (mode === 'air' ? dog.vy * 0.02 : 0))) + 14 * jump,
+  };
+  const body = mode === 'held' ? inside('held', 0, hand) : state === 'peek' && atEdge ? inside(side, t % 4.8, { ...hand, follow: side === 'top' ? attention : 0, tilt: 0, lean: 0, wall: false, out }) : goal !== null && free() ? inside(state === 'carry' ? 'carry' : 'walk', steps % states.walk.seconds, hand) : state === 'walk' ? inside('idle', t % states.idle.seconds, hand) : inside(state, t % states[state].seconds, hand), up = clamp((floor - dog.y) / 500), [px, py] = plate();
+  const edge = state === 'peek' && atEdge && mode === 'ground', place = edge ? `translate(${{ left: 0, right: width - EDGES.right, top: dog.x - 200, bottom: dog.x - 200 }[side]} ${{ left: dog.y - FEET, right: dog.y - FEET, top: -EDGES.top, bottom: floor + FLOOR_ROOM - EDGES.bottom }[side]})` : `translate(${dog.x - SCRUFF[0]} ${dog.y - FEET}) rotate(${dog.angle} ${SCRUFF})${face > 0 ? '' : ` translate(${2 * MIRROR} 0) scale(-1 1)`}`;
+  const shadow = edge || (state === 'cheer' && mode === 'ground') ? '' : `<ellipse cx="${dog.x - 215 + (state === 'toilet' && mode !== 'held' ? 285 : face > 0 ? 182 : 2 * MIRROR - 182)}" cy="${floor + 3}" rx="${(state === 'toilet' ? 125 : 104) * (1 - 0.5 * up)}" ry="${8 * (1 - 0.5 * up)}" fill="#120d08" opacity="${0.16 * (1 - 0.6 * up)}"/>`;
+  const dish = `<ellipse cx="${px}" cy="${py}" rx="74" ry="13" fill="#fff" stroke="#120d08" stroke-width="6"/>` + cookie(px - 26, py - 34, -14) + cookie(px + 30, py - 32, 40) + cookie(px + 2, py - 66, 170) + line(`M${px - 62} ${py + 2}Q${px} ${py + 16} ${px + 62} ${py + 2}`, 5);
+  stage.innerHTML = `${PET.desk ? '' : `<rect x="-50" y="${floor - 34}" width="${width + 100}" height="400" fill="#c6dccf"/>`}${shadow}${PET.desk ? '' : dish}<g transform="${place}">${body}</g>${bits.map(drawBit).join('')}${carried ? cookie(pointer.x, pointer.y, 8 * Math.sin(clock * 5)) : ''}`;
+  const over = pointer.here && part();
+  stage.style.cursor = swatting() ? 'none' : carried || mode === 'held' ? 'grabbing' : onPlate() || over ? 'grab' : 'default';
+}
+
+for (const [name, { title }] of Object.entries(states)) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.state = name; b.textContent = title; b.addEventListener('click', () => { lastTouch = clock; play(name); }); menu.append(b);
+}
+play('idle'); resize(); new ResizeObserver(resize).observe(stage); dog.push = 0;
+let last = performance.now();
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(PET.desk ? 0.07 : 0.033, Math.max(0.001, (now - last) / 1000)); last = now; clock += dt;
+  move(dt); draw(dt); requestAnimationFrame(frame);
+});
+
+/** What the desktop app calls. */
+globalThis.nudaeng = {
+  groups: Object.entries(GROUPS).map(([title, names]) => ({ title, names, titles: names.map((name) => states[name].title) })),
+  play, talk, mouth,
+  must(text) { must = text; },
+  says: () => (clock < words.ends ? words.text : must),
+  /** Claude's state changed. He does not let go of an edge or of your hand for it, and he finishes a short visit first. */
+  work(name) {
+    if (name === work) return;
+    work = name;
+    if (mode === 'held' || (state === 'peek' && atEdge)) return;
+    if (ends < Infinity && ['hungry', 'debug', 'dizzy'].includes(state)) next = name; else play(name);
+  },
+  stick(edge) { if (edge === 'left' || edge === 'right') pointer.y = floor - 230; hold(edge); },
+  feed() { if (state === 'peek') play('idle'); feed(); },
+  call(x) { if (state !== 'idle') play('idle'); const to = x * width / stage.getBoundingClientRect().width; walkTo(to, Math.max(1.6, Math.min(4, Math.abs(to - dog.x) / SPEED / 4))); },
+  /** On another screen he keeps hanging from the hand. */
+  moved() { resize(); if (mode === 'held') { dog.x = pointer.x; dog.y = pointer.y + FEET - SCRUFF[1]; } else dog.x = Math.max(150, Math.min(width - 150, dog.x)); },
+  held: () => mode === 'held',
+  busy: () => mode !== 'ground' || goal !== null || petted > 0 || clock - startled < 1 || bits.length > 0 || Math.abs(dog.angle) > 0.5 || Math.abs(dog.squash) > 0.004 || (state === 'peek' && atEdge ? out > 0.12 && out < 0.98 || out > 0.5 && side !== 'top' : !['idle', 'nap', 'read', 'toilet', 'think', 'focus'].includes(state)),
+  now: () => (mode === 'held' ? 'held' : state === 'peek' && atEdge ? `edge ${side}` : state),
+};

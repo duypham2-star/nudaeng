@@ -1,0 +1,8 @@
+# Written by the build
+app/Nudaeng.app/
+app/pet.js
+out/*
+!out/nudaeng/
+out/nudaeng/*
+!out/nudaeng/board.png
+.DS_Store

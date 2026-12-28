@@ -37,3 +37,11 @@ test('helpers, many sessions, long tasks, tidying and worktrees', () => {
   assert.equal(after([12 * 60, busy(used('Bash', 12 * 60 - 1))]).line, 'This takes a while. 12 minutes so far.');
   assert.equal(after([60, busy({ compactedAt: START + 55000 })]).state, 'clean-up'); assert.equal(after([60, busy(used('EnterWorktree', 55))]).state, 'carry');
 });
+test('a session without the time of its prompt counts from when it was first seen at work', () => {
+  const none = { promptedAt: 0 };
+  assert.equal(after([0, busy(none)]).state, 'think');
+  assert.equal(after([0, busy(none)], [12 * 60, busy({ ...none, ...used('Bash', 12 * 60 - 1) })]).line, 'This takes a while. 12 minutes so far.');
+  assert.deepEqual(after([0, session(none)], [10, busy(none)]).news, [['On it!', 2.5]]); assert.deepEqual(after([0, session(none)], [10, busy(none)], [11, busy(none)]).news, []);
+  assert.deepEqual(after([0, busy(none)], [6 * 60, session(none)]).news, [['shop is done, after 6 minutes', 8]]);
+  assert.equal(after([0, busy(none)], [20, session({ ...none, failedAt: START + 19000, failure: 'server_error' })]).state, 'error');
+});

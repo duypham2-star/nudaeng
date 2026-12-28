@@ -7,7 +7,9 @@ const AT_ONCE = ['question', 'error', 'done', 'idle', 'sleep'], STAY = 6000;
 export function watcher() {
   let before = null, finished = -1e9, failed = -1e9, limited = -1e9, shown = 'idle', shownAt = -1e9;
   /** Returns { state, must, news, line }: `must` stays until you have answered, `news` is said at once, `line` is about ordinary work. */
-  return function read(sessions, now) {
+  return function read(found, now) {
+    // Sessions that another program starts have no promptedAt: count from when they were first seen at work.
+    const sessions = found.map((s) => { if (s.promptedAt) return s; const old = before?.get(s.id); return { ...s, promptedAt: old && (old.status !== 'idle' || s.status === 'idle') ? old.promptedAt : s.status === 'idle' ? 0 : now }; });
     const news = [], busy = sessions.filter((s) => s.status === 'busy'), asking = sessions.filter((s) => s.status === 'waiting' && s.waitingFor !== 'dialog open');
     for (const s of sessions) {
       const old = before?.get(s.id), minutes = Math.round((now - s.promptedAt) / 60000);

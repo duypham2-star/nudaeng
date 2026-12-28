@@ -11,6 +11,9 @@ Object.assign(globalThis, {
   document: { querySelector: (q) => (q === '#stage' ? stage : node()), createElement: node, addEventListener() {} },
 });
 Object.defineProperty(globalThis, 'performance', { value: { now: () => 0 } });
+// Now and then he walks or reads by his own choice. Here he does so only when a test puts the choice in `chance`.
+const chance = [];
+Math.random = () => chance.shift() ?? 0.99;
 await import('../nudaeng-play.mjs');
 
 const send = (type, [x, y]) => { for (const f of heard[(type === 'pointerdown' ? 'stage ' : 'window ') + type]) f({ clientX: x, clientY: y, pointerType: 'mouse', preventDefault() {} }); };
@@ -32,4 +35,8 @@ test('shows every state that Claude can ask for', () => { for (const name of pet
 test('eats a cookie and goes back', () => { run(1); pet.feed(); run(0.5); assert.equal(pet.now(), 'hungry'); run(4); assert.equal(pet.now(), 'idle'); });
 test('comes when called', () => { pet.call(300); run(12); assert.ok(Math.abs(feet()[0] - 300) < 40); });
 test('a click makes him talk, and an answer that is needed stays', () => { pet.must('shop needs your answer'); run(6); assert.equal(pet.says(), 'shop needs your answer'); const [x, y] = feet(); send('pointermove', [x, y - 40]); send('pointerdown', [x, y - 40]); send('pointerup', [x, y - 40]); run(0.2); assert.notEqual(pet.says(), 'shop needs your answer'); run(4); assert.equal(pet.says(), 'shop needs your answer'); pet.must(''); });
+test('walks and reads by himself when nothing happens', () => {
+  pet.play('idle'); run(1); const [before] = feet(); chance.push(0, 0, 0.9); run(4); assert.ok(feet()[0] - before > 60, 'he walks'); run(8); assert.equal(pet.now(), 'idle');
+  chance.push(0, 0.9); run(1); assert.equal(pet.now(), 'read'); run(12); assert.equal(pet.now(), 'idle');
+});
 test('falls asleep when you are away, and wakes up', () => { pet.play('idle'); send('pointermove', [10, 10]); run(260); assert.equal(pet.now(), 'nap'); send('pointermove', [500, 500]); run(2); assert.notEqual(pet.now(), 'nap'); });

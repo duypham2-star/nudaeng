@@ -121,14 +121,15 @@ fn main() {
 
             let watched = window.clone();
             thread::spawn(move || {
-                let (mut last, mut unit) = ((0.0, 0.0), 1.0);
+                let (mut last, mut unit, mut still) = ((0.0, 0.0), 1.0, 0u32);
                 for turn in 0u32.. {
-                    thread::sleep(Duration::from_millis(if watched.state::<Grabbed>().0.load(Relaxed) { 16 } else { 33 }));
+                    // A pointer that rests is looked at less often.
+                    thread::sleep(Duration::from_millis(match (watched.state::<Grabbed>().0.load(Relaxed), still) { (true, _) => 16, (_, 0..30) => 33, _ => 80 }));
                     // Screens come and go, and the taskbar can move.
                     if turn % 60 == 0 { cover(&watched, false); unit = pointer_unit(watched.app_handle()); }
                     let Some(at) = cursor(watched.app_handle(), unit) else { continue };
-                    if at == last { continue }
-                    last = at;
+                    if at == last { still = still.saturating_add(1); continue }
+                    (last, still) = (at, 0);
                     let place = *watched.state::<Place>().0.lock().unwrap();
                     let scale = if MAC { 1.0 } else { watched.scale_factor().unwrap_or(1.0) };
                     let _ = watched.emit("pointer", ((at.0 - place.0) / scale, (at.1 - place.1) / scale));

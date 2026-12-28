@@ -222,7 +222,8 @@ for (const [name, { title }] of Object.entries(states)) {
 play('idle'); resize(); new ResizeObserver(resize).observe(stage); dog.push = 0;
 let last = performance.now();
 requestAnimationFrame(function frame(now) {
-  if (now - last < (PET.pace?.() ?? 0)) { requestAnimationFrame(frame); return; }
+  const wait = (PET.pace?.() ?? 0) - (now - last);
+  if (wait > 0) { if (wait > 24) setTimeout(requestAnimationFrame, wait - 12, frame); else requestAnimationFrame(frame); return; }
   const dt = Math.min(PET.desk ? 0.07 : 0.033, Math.max(0.001, (now - last) / 1000)); last = now; clock += dt;
   move(dt); draw(dt); PET.drawn?.(); requestAnimationFrame(frame);
 });

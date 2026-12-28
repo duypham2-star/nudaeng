@@ -18,11 +18,13 @@ const own = new WeakSet();
 function tell(type, x, y) { const e = new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true, cancelable: true }); own.add(e); (type === 'pointerdown' ? stage : window).dispatchEvent(e); }
 /** Is this point on him? Clicks beside him go to the window behind. */
 const onHim = ([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && stage.contains(e) && e !== stage; };
+/** Is the pointer this close to his mouth? */
+const near = (gap) => { const k = innerWidth / stage.viewBox.baseVal.width, [x, y] = pet.mouth(); return Math.hypot(at[0] - x * k, at[1] - y * k) < gap; };
 function grab() { const on = down || onHim(at); if (on !== grabbed) { grabbed = on; invoke('grab', { on }); } }
 listen('pointer', async ({ payload }) => {
   at = payload; const [x, y] = at, r = stage.getBoundingClientRect();
   if (down && pet.held() && !moving && (x < 0 || y < -60 || x > r.width || y > r.height + 120)) { moving = true; await invoke('fit', { here: true }).finally(() => { moving = false; }); }
-  tell('pointermove', x, y); calm = Math.min(calm, 30); grab();
+  tell('pointermove', x, y); if (near(500)) calm = Math.min(calm, 30); grab();
 });
 for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
   addEventListener(type, (e) => {
@@ -39,7 +41,7 @@ addEventListener('contextmenu', (e) => { e.preventDefault(); invoke('popup', { i
 function drawn() {
   const text = talks ? pet.says() : '', k = innerWidth / stage.viewBox.baseVal.width, [mx, my, way] = pet.mouth(), x = mx * k, y = my * k;
   calm = down || pet.busy() ? 0 : calm + 1;
-  if (grabbed || Math.hypot(at[0] - x, at[1] - y) < 800 * k) grab();
+  if (grabbed || near(800 * k)) grab();
   if (text !== said) { said = text; bubble.className = ''; if (text) { words.textContent = text; void bubble.offsetWidth; bubble.className = 'on'; } }
   if (!text) return;
   const w = bubble.offsetWidth, h = bubble.offsetHeight, wish = way === 'left' ? x - w + 21 : way === 'right' ? x - 21 : x - w / 2, left = Math.max(4, Math.min(innerWidth - w - 4, wish)), top = Math.max(4, Math.min(innerHeight - h - 4, way === 'down' ? y + 10 : y - h - 10));

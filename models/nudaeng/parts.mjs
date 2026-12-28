@@ -1,7 +1,7 @@
-// Every part of him, as `alias: { variant: drawing }`. models.mjs picks one variant for each alias. The states only use the alias, as `part.hat`.
-// To add a variant: copy one that exists, give it a new name, change it, and pick the name in models.mjs. It must take and return the same things.
+// Every part of him, as `alias: { variant: drawing }`. model.mjs picks one variant for each alias, and a model.json can change it. The states only use the alias, as `part.hat`.
+// To add a variant: copy one that exists, give it a new name, change it, and pick the name. It must take and return the same things.
 // Everything is drawn in the same 554 x 554 coordinates: the top of his head is near y = 80 and his feet are at y = 531.
-import { TAU, W, at, bent, box, clamp, curve, dot, fill, flop, line, map, mark, n, part, path, poly, show, smooth, spot, tube } from './draw.mjs';
+import { TAU, W, at, bent, box, clamp, cookie, curve, dot, fill, flop, line, map, mark, n, part, path, poly, show, smooth, spot, tube } from '../../draw.mjs';
 
 /** One step takes STEP seconds for both feet. A foot on the ground moves back at the speed he walks, so it never slides. */
 export const STEP = 0.6, STRIDE = 25, SPEED = 4 * STRIDE / STEP;
@@ -26,7 +26,6 @@ const pointed = (points, inner, [px, py]) => (turn = 0) => {
   return fill(shape(points) + 'Z') + fill(shape(inner) + 'Z', '#f0b3a6') + line(shape(points));
 };
 const eye = (cy, points, blink, [dx, dy]) => fill(curve(points.map(([x, y]) => [x + dx, cy + (y - cy) * (1 - 0.82 * blink) + dy + 3 * blink]), true), part.ink);
-const chip = (x, y, r) => dot(x, y, r, r * 0.9, '#5d3620');
 const BONE = 'M-14 -5C-22 -15 -32 -4 -23 0C-32 4 -22 15 -14 5L14 5C22 15 32 4 23 0C32 -4 22 -15 14 -5Z';
 const bat = (color) => (angle) => `<g transform="rotate(${n(angle)} 314 430)">${box('M318 416L470 408Q500 406 500 434Q500 464 470 462L318 443Z', color)}${line('M473 420Q463 434 472 447', 5)}</g>` + box(curve([[297, 426], [311, 426], [322, 442], [315, 447], [294, 443]]) + 'Z', part.fur) + line('M311 426L320 410');
 
@@ -87,7 +86,7 @@ export const PARTS = {
       shoulders: { left: [64, 292], leftLow: [50, 296], right: [298, 288], rightLow: [314, 296] }, hips: [158, 204],
       // For the pointer: where he is held, his feet, the line he turns around, his height, his face and mouth, and what counts as head and as body (left, right, top, bottom).
       neck: [215, 95], feet: 531, middle: 190, tall: 480, face: [222, 153], mouth: [235, 220],
-      touch: { standing: [[85, 328, 72, 236], [20, 342, 236, 531]], sitting: [[45, 340, 45, 262], [45, 480, 262, 531]] },
+      touch: { standing: [[85, 328, 72, 236], [20, 342, 236, 531]], 'long-work': [[45, 340, 45, 262], [45, 480, 262, 531]] },
     },
   },
   /** For each side: rest(swing), up(elbow, paw) and desk(elbow, paw). The right one also has grip() for the bat. limb() draws one from any shoulder. */
@@ -166,12 +165,7 @@ export const PARTS = {
   /** (t), for the steam. */
   mug: { coffee: (t) => at(-10, 500, 0, box('M-24 -24L20 -24L20 16Q20 26 10 26L-14 26Q-24 26 -24 16Z', '#fff') + dot(-2, -24, 25, 7) + dot(-2, -24, 19, 3, '#8a5a35') + line('M20 -12Q38 -12 36 2Q34 14 20 12') + [-12, 6].map((x, i) => mark(curve([0, 1, 2, 3, 4].map((k) => [x + 4.5 * Math.sin(k * 1.4 - TAU * t / 1.2 + i), -36 - k * 6])), 4)).join('')) },
   /** whole(x, y, turn), with the bite facing him, and crumb(x, y, size). */
-  cookie: {
-    chocolate: {
-      whole: (x, y, turn) => at(x, y, turn, `<g transform="scale(-1 1)">${box('M10 -40C-14 -47 -40 -30 -41 -2C-42 26 -19 42 2 41C26 40 42 23 41 2C33 5 24 0 25 -9C16 -9 10 -17 15 -24C9 -28 7 -35 10 -40Z', '#d9995a')}${chip(-17, -16, 6)}${chip(-21, 10, 5.5)}${chip(3, 21, 6)}${chip(0, -4, 5)}${chip(23, 17, 4)}</g>`),
-      crumb: (x, y, r) => dot(x, y, r + 2.5, r * 0.85 + 2.5) + dot(x, y, r, r * 0.85, '#d9995a'),
-    },
-  },
+  cookie: { chocolate: cookie },
   /** (angle), with the paw that holds it. */
   bat: { yellow: bat('#f6edac'), wood: bat('#c98f52') },
   /** (x, y, how open the wings are, turn). */
@@ -226,8 +220,8 @@ export const PARTS = {
 export function wear(model) {
   for (const alias of new Set([...Object.keys(model), ...Object.keys(PARTS)])) {
     const variants = PARTS[alias];
-    if (!variants) throw new Error(`models.mjs: there is no part "${alias}". The parts are: ${Object.keys(PARTS).join(', ')}.`);
-    if (!Object.hasOwn(variants, model[alias] ?? '')) throw new Error(`models.mjs: "${alias}" is "${model[alias]}". Choose one of: ${Object.keys(variants).join(', ')}.`);
+    if (!variants) throw new Error(`There is no part "${alias}". The parts are: ${Object.keys(PARTS).join(', ')}.`);
+    if (!Object.hasOwn(variants, model[alias] ?? '')) throw new Error(`The part "${alias}" is "${model[alias]}". Choose one of: ${Object.keys(variants).join(', ')}.`);
     part[alias] = variants[model[alias]];
   }
 }

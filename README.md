@@ -6,7 +6,7 @@ A small dog that lives on your desktop, on macOS and Windows. He shows what your
 
 This is an unofficial fan project. The character Nudaeng (누댕이) belongs to namjag, who has no part in this repository. Please do not reuse or sell the drawings of him.
 
-## Get him
+## Get Nudaeng
 
 Download the newest version from [Releases](../../releases/latest):
 
@@ -30,71 +30,57 @@ He needs a recent Claude Code that writes a `status` for every session. These fi
 
 Two limits: "Low on cookies" never starts by itself, because nothing records how much of the plan is left. "Cleaning up" shows only after a conversation was compacted.
 
-## Build him yourself
+## Make your own pet
 
-You need [Node](https://nodejs.org) 22 and [Rust](https://rustup.rs). macOS also needs the Xcode command line tools, and Windows the Visual Studio C++ build tools.
+You need pictures, not code. One picture is enough, and up to 26 states can have their own.
 
-```sh
-npm install
-npm start       # run him from the source
-npm test        # test the drawings, the behavior and what he makes of Claude's sessions
-npm run build   # make the app and the installer for the system you are on
-```
+1. Fork or download this project, and run `npm install`. You need [Node](https://nodejs.org) 22, and [Rust](https://rustup.rs) for the desktop app. macOS also needs the Xcode command line tools, and Windows the Visual Studio C++ build tools.
+2. Put your pictures in a folder.
+3. Ask your coding agent, for example Claude Code, in the project folder:
 
-GitHub builds and tests both systems on every push. A tag such as `v1.0.0` also makes a release.
+   > Make a new pet called Miso from the pictures in ~/Downloads/miso and start it.
 
-## Draw everything again
+   Or do the same yourself:
 
-```sh
-npm run pictures
-```
+   ```sh
+   npm run new -- Miso ~/Downloads/miso
+   npm start
+   ```
 
-This makes a GIF of every state, the board, and a page to play with him in a browser, `play.html`. It takes about 30 seconds and needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg`. The results go to `out/nudaeng/`.
+The app takes his name and his face as its icon. [models/README.md](models/README.md) has the list of states and every setting. `models/oat` is an example made of seven pictures.
 
-## Change a part, or the whole model
+![Oat, made of seven pictures](models/oat.jpg)
 
-Every part of him has an alias, and `models.mjs` picks a variant for each alias:
+**To share him:** `npm run build` makes the installer for the system you are on. Or let GitHub build both: turn on Actions in your fork, push your model, then push a tag such as `v1.0.0`. The downloads appear on the Releases page of your fork. Only the chosen model is in the app.
 
-```js
-const nudaeng = {
-  fur: 'cream',
-  ears: 'floppy',
-  bat: 'yellow',
-  // 41 more
-};
-export const MODELS = {
-  nudaeng,
-  cocoa: { ...nudaeng, fur: 'cocoa', ears: 'pointed', eyes: 'round', bat: 'wood' },
-};
-export const CURRENT = 'nudaeng';
-```
+## Commands
 
-| To | Do this |
+| Command | What it does |
 | --- | --- |
-| Replace a part | Change its value in `models.mjs` |
-| Add a variant | In `parts.mjs`, copy a variant of the same part, give it a new name and change the drawing |
-| Add a model | Add a line to `MODELS`, with only the parts that differ |
-| Swap the model | Change `CURRENT` |
+| `npm run new -- <Name> <folder>` | Makes a model from pictures and chooses it |
+| `npm start` | Runs the chosen model on your desktop |
+| `npm run page` | Makes a page to play with him in a browser, and the board. No Rust needed |
+| `npm run build` | Makes the app and the installer |
+| `npm test` | Tests the behavior, every model, and what he makes of Claude's sessions |
+| `npm run pictures` | Draws every state as a GIF. Needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg` |
 
-Then run `npm start`. A name that does not exist stops the build, and the message lists the names that do.
-
-The code uses only the alias, as in `part.bat(angle)`. A new variant must take the same values as the one it replaces, and use the same coordinates. The sitting pose (`seated`) has its own head, so other ears or eyes do not show there.
+Add `-- --model=oat` to use another model for once. To change it for good, change the name in `pet.json`.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `models.mjs` | Which variant every part has, for each model |
-| `parts.mjs` | The drawings: every part with its variants |
-| `nudaeng.mjs` | What he does: 20 states and 4 edges |
-| `nudaeng-play.mjs` | Behavior: walking, dragging, petting, edges, reactions |
+| `pet.json` | Which model the app shows |
+| `models/` | The models, one folder each |
+| `states.mjs` | The states with their names, and what stands in for a missing picture |
+| `pictures.mjs` | Makes a moving pet from pictures |
+| `play.mjs` | Behavior: walking, dragging, petting, edges, reactions. The same for every model |
 | `claude.mjs` | Turns Claude's sessions into a state and a line to say |
-| `draw.mjs` | Tools for time, bending paths and outlines |
+| `draw.mjs` | Tools for time, bending paths and outlines, for models drawn by code |
 | `app/host.mjs`, `app/index.html` | The page inside the app: pointer, speech bubble, menu |
 | `app/src/main.rs` | The window, the pointer and the menu of the system |
 | `app/src/claude.rs` | Reads Claude's sessions |
-| `build-nudaeng.mjs` | Makes the pictures, and collects the page for the app |
+| `tools/` | The commands |
 | `test/` | The tests, with one that plays with him on a real Windows desktop |
-| `dog.mjs`, `build.mjs` | Three earlier dogs of our own design |
 
 Only `app/src/` knows on which system he runs. Everything else is the same code on macOS and Windows.

@@ -6,7 +6,6 @@ mod claude;
 use serde::Deserialize;
 use std::{sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, thread, time::Duration};
 use tauri::{
-    image::Image,
     menu::{CheckMenuItem, ContextMenu, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
     utils::config::BackgroundThrottlingPolicy,
@@ -111,8 +110,10 @@ fn main() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            TrayIconBuilder::with_id("tray").icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?).tooltip("Nudaeng").show_menu_on_left_click(true).build(app)?;
-            let window = WebviewWindowBuilder::new(app, "pet", WebviewUrl::default()).title("Nudaeng").visible(false).transparent(true).decorations(false).shadow(false).resizable(false)
+            let name = app.config().product_name.clone().unwrap_or_default();
+            let icon = app.default_window_icon().cloned().expect("tools/app.mjs makes the icon");
+            TrayIconBuilder::with_id("tray").icon(icon).tooltip(&name).show_menu_on_left_click(true).build(app)?;
+            let window = WebviewWindowBuilder::new(app, "pet", WebviewUrl::default()).title(&name).visible(false).transparent(true).decorations(false).shadow(false).resizable(false)
                 .always_on_top(true).visible_on_all_workspaces(true).skip_taskbar(true).focused(false).focusable(false).accept_first_mouse(true).background_throttling(BackgroundThrottlingPolicy::Disabled).build()?;
             window.set_ignore_cursor_events(true)?;
             #[cfg(target_os = "macos")]
@@ -140,5 +141,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Nudaeng could not start");
+        .expect("The pet could not start");
 }

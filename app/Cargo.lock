@@ -663,6 +663,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "desk-pet"
+version = "1.0.0"
+dependencies = [
+ "libc",
+ "objc2",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-single-instance",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1942,20 +1956,6 @@ name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
-
-[[package]]
-name = "nudaeng"
-version = "1.0.0"
-dependencies = [
- "libc",
- "objc2",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-single-instance",
- "windows-sys 0.61.2",
-]
 
 [[package]]
 name = "num-conv"

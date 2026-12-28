@@ -1,10 +1,64 @@
-// An unofficial redraw of Nudaeng, a character by namjag: what he does in every state. How he looks is in parts.mjs, and models.mjs picks the parts.
-// `svg(state, t)` and `inside(state, t, hand)` draw one moment, `t` seconds into the loop. The standing dog uses the 554 x 554 coordinates of its reference picture.
-import { TAU, at, beat, bent, box, clamp, curve, dot, feel, fill, keys, line, map, mark, n, part, poly, show, smooth, spot, touch, wave } from './draw.mjs';
-import { STEP, collect, wear } from './parts.mjs';
-import { CURRENT, MODELS } from './models.mjs';
+// An unofficial redraw of Nudaeng, a character by namjag: which parts he wears, and what he does in every state. The parts are drawn in parts.mjs.
+// This is a model drawn by code. A new pet does not need any of this, only pictures: see models/README.md. The standing dog uses the 554 x 554 coordinates of its reference picture.
+import { TAU, at, beat, bent, box, clamp, curve, dot, feel, fill, keys, line, map, mark, n, part, poly, show, smooth, spot, touch, wave } from '../../draw.mjs';
+import { SPEED, STEP, collect, wear } from './parts.mjs';
 
-wear(MODELS[CURRENT]);
+/** The variant he wears for every part: the alias that the code uses, and the name of a variant in parts.mjs. `parts` in a model.json changes them. */
+export const PARTS_WORN = {
+  // Colors
+  fur: 'cream',
+  ink: 'black', //            every outline, the eyes and the nose
+
+  // Body
+  head: 'square', //          outline of the head, and where hats, glasses and eyes go
+  ears: 'floppy',
+  eyes: 'sleepy',
+  closedEyes: 'calm',
+  dizzyEyes: 'spirals',
+  muzzle: 'grey', //          nose and mouth
+  yawn: 'wide', //            the open mouth
+  tongue: 'pink',
+  body: 'pear', //            the trunk, how it bends, and where you can touch him
+  arms: 'long',
+  legs: 'short',
+  paws: 'round', //           paws that hold a thing or an edge
+  seated: 'thinker', //       the whole sitting dog, with its own head
+
+  // Things he wears
+  hat: 'party', //            finished
+  hardHat: 'yellow', //       building
+  headphones: 'pink', //      one helper
+  glasses: 'round', //        reading
+
+  // Things he uses
+  laptop: 'silver', //        working
+  mug: 'coffee', //           working
+  cookie: 'chocolate', //     low on cookies, many helpers
+  bat: 'yellow', //           hit an error
+  fly: 'house', //            hit an error
+  hammer: 'steel', //         building
+  crate: 'wood', //           building
+  nail: 'steel', //           building
+  broom: 'straw', //          cleaning up
+  soil: 'brown', //           searching: the hole, the heap and what flies
+  bone: 'white', //           searching, and on the laptop, the box and the newspaper
+  newspaper: 'dogNews', //    reading
+  parcel: 'cardboard', //     carrying
+  door: 'wood', //            peeking
+  toilet: 'white', //         working for a long time
+
+  // Things around him
+  confetti: 'paper', //       finished
+  star: 'gold', //            dizzy
+  bulb: 'warm', //            thinking
+  question: 'plain', //       thinking
+  notes: 'black', //          one helper
+  snore: 'blue', //           out of cookies: the bubble at his nose
+  sleepMark: 'z', //          out of cookies, falling asleep
+  dust: 'grey', //            cleaning up
+  thought: 'cloud', //        working for a long time
+  sweat: 'drop', //           working for a long time
+};
 
 /** Adds what a visitor's hand does to whatever the state is doing. */
 function felt(o) {
@@ -36,49 +90,49 @@ const impact = () => mark('M452 502L446 520M482 500L488 520M508 482L526 490M508 
 const breath = (t, period = 2.4, size = 1) => ({ stretch: 0.012 * size * wave(t, period), belly: 0.02 * size * wave(t, period, -0.12) });
 /** `seconds` is the length of the loop. Every movement must be back where it began by then. */
 const all = {
-  idle: { title: 'Nothing to do', when: 'No session is working', seconds: 4.8, draw: (t) => {
+  idle: { seconds: 4.8, draw: (t) => {
     const look = keys(t, [[1.1, 0], [1.3, -8], [2.4, -8], [2.65, 7], [3.7, 7], [3.95, 0]]);
     return stand({ ...breath(t), look: [look, 0], tilt: 0.5 * keys(t, [[1.2, 0], [1.6, -8], [2.5, -8], [3, 7], [3.8, 7], [4.3, 0]]), blink: beat(t, [1.2, 2.55, 3.85, 4.15]), earRight: -16 * beat(t, [3.1, 3.4], 0.14), earLeft: 14 * beat(t, [0.5], 0.16) });
   } },
-  walk: { title: 'Walking', when: 'Strolls when you leave him alone', seconds: 2.4, draw: (t) => {
+  walk: { seconds: 2.4, draw: (t) => {
     const s = wave(t, STEP), phase = t / STEP;
     return stand({ lift: 18 + 4 * wave(t, STEP / 2, 0.1), lean: 7 + 9 * s, tilt: 2 - 3.5 * wave(t, STEP, -0.08), stretch: 0.012 * wave(t, STEP / 2, 0.1), look: [4, 0], blink: beat(t, [1.5]), earLeft: 9 * wave(t, STEP / 2, -0.15) + 4, earRight: 7 * wave(t, STEP / 2, -0.15) + 3,
       legs: () => walking(phase), armLeft: () => part.arms.left.rest(13 * s + 0.01), armRight: () => part.arms.right.rest(-13 * s) });
   } },
-  wave: { title: 'Has a question', when: 'Claude needs your answer', seconds: 1.6, draw: (t) => {
+  question: { seconds: 1.6, draw: (t) => {
     const s = wave(t, 0.8), a = (17 + 23 * s) * TAU / 360, e = [376 + 4 * s, 286];
     return stand({ ...breath(t, 1.6), tilt: 3 + 2.5 * wave(t, 0.8, -0.1), lean: 3 * s, blink: beat(t, [1.1]), look: [5, -1], earLeft: 5 * wave(t, 0.8, -0.25), earRight: -5 * wave(t, 0.8, -0.25), armRight: () => part.arms.right.up(e, [e[0] + 82 * Math.sin(a) - 8, e[1] - 82 * Math.cos(a)]) })
       + show(1.6 * s, mark('M474 190Q482 208 477 230M496 178Q508 206 501 238', 5.5));
   } },
-  focus: { title: 'Working', when: 'Claude edits files or runs commands', seconds: 2.4, draw: (t) => {
+  work: { seconds: 2.4, draw: (t) => {
     const busy = keys(t, [[1.4, 1], [1.5, 0], [2.3, 0], [2.4, 1]]), tap = (shift) => -11 * busy * Math.max(0, wave(t, 0.4, shift)), enter = keys(t, [[1.6, 0], [1.95, -40], [2.05, 2], [2.15, 0]]), jump = -5 * beat(t, [2.1], 0.08);
     return part.mug(t) + stand({ ...breath(t), tilt: -1 + 1.2 * busy * wave(t, 0.8), look: [3.5 * busy * wave(t, 0.8), 4], blink: beat(t, [1.6]), earLeft: 3 * wave(t, 0.8), earRight: -3 * wave(t, 0.8) - 8 * beat(t, [2.15], 0.12), front: () => part.laptop(jump),
       armLeft: () => part.arms.left.desk([12, 382], [84, 412 + tap(0) + jump]), armRight: () => part.arms.right.desk([350, 382 + enter * 0.5], [276, 412 + tap(0.5) + enter + jump]) });
   } },
-  toilet: { title: 'Working for a long time', when: 'One task takes over 10 minutes', seconds: 4.8, draw: (t) => {
+  'long-work': { seconds: 4.8, draw: (t) => {
     const strain = keys(t, [[2.3, 0], [2.6, 1], [3.5, 1], [3.7, 0]]), relief = keys(t, [[3.6, 0], [3.8, 1], [4.4, 1], [4.7, 0]]);
     const dots = [0.35, 0.75, 1.15].map((a, i) => show(keys(t, [[a, 0], [a + 0.15, 1], [2.1, 1], [2.3, 0]]), dot(28 + i * 26, 62, 7.5, 7.5))).join('');
     const drop = (x, y, from) => { const p = clamp((t - from) / 0.7); return show(p > 0 && p < 1 ? 1.5 * Math.sin(p * Math.PI) : 0, at(x, y + 46 * p, 12, part.sweat())); };
     return part.seated(felt({ stretch: 0.008 * wave(t, 2.4) * (1 - strain) - 0.03 * strain + 0.022 * relief, tilt: 1.2 * wave(t, 4.8) + 3 * strain - 2 * relief, lean: -8 * strain + 4 * relief, shake: 3.2 * strain * wave(t, 0.1, 0.25), blink: Math.max(beat(t, [0.9, 1.8]), strain * 0.85, relief * 0.9), look: [keys(t, [[0.3, 0], [0.6, -5], [2.2, -5], [2.5, 0]]), 0], ears: 4 * relief * wave(t, 0.4) - 4 * strain, tail: 20 * relief * wave(t, 0.4) }))
       + show(keys(t, [[0.15, 0], [0.35, 1], [2.1, 1], [2.3, 0]]), part.thought()) + dots + drop(322, 92, 2.55) + drop(344, 124, 2.95);
   } },
-  cheer: { title: 'Finished', when: 'Claude finished', seconds: 2.4, draw: (t) => {
+  done: { seconds: 2.4, draw: (t) => {
     const u = (t % 0.6) / 0.6, air = clamp((u - 0.18) / 0.64), h = 4 * air * (1 - air), land = u < 0.18 ? Math.sin((u / 0.18) * Math.PI) : 0, up = 22 * h - 14 * land, side = Math.floor(t / 0.6) % 2 ? 1 : -1;
     return part.confetti(t, 2.4) + dot(182, 536, 92 - 26 * h, 7 - 2 * h, 'rgba(18,13,8,.13)') + at(0, -36 * h, 0, stand({ stretch: 0.05 * h - 0.09 * land, belly: 0.07 * land - 0.03 * h, tilt: 4 * side * h, blink: beat(t, [1.8]), earLeft: 24 * h, earRight: -24 * h,
       top: () => { const [cx, cy] = part.head.top, [x, y] = map(cx, cy), [p, q] = map(cx + 28, cy); return bent(null, () => part.hat(x, y - 5 * smooth(h), 5 + 5 * side * h + Math.atan2(q - y, p - x) * 360 / TAU)); }, armLeft: () => part.arms.left.up([-8, 292 - up * 0.3], [4 - 5 * h, 214 - up]), armRight: () => part.arms.right.up([372, 290 - up * 0.3], [370 + 5 * h, 214 - up]) }));
   } },
-  hungry: { title: 'Low on cookies', when: 'Your plan limit is almost used up', seconds: 4.8, draw: (t) => {
+  hungry: { seconds: 4.8, draw: (t) => {
     const bite = keys(t, [[0.9, 0], [1.35, 1], [1.6, 1], [2.05, 0]]), chewing = keys(t, [[1.6, 0], [1.75, 1], [3, 1], [3.2, 0]]), sad = keys(t, [[3.2, 0], [3.6, 1], [4.4, 1], [4.75, 0]]), mix = (a, b) => a + (b - a) * bite;
     const hand = [mix(372, 282), mix(206, 262) + 14 * sad], elbow = [mix(376, 412), mix(286, 322) + 6 * sad], held = [hand[0] + mix(6, -18), hand[1] + mix(-40, -40)];
     const crumbs = [[-20, 0], [4, 0.08], [22, 0.03], [-6, 0.16], [14, 0.2], [-30, 0.12]].map(([x, d], i) => { const p = (t - 1.45 - d) / 0.8; return p > 0 && p < 1 ? part.cookie.crumb(256 + x + x * 0.8 * p, 226 + 290 * p * p, 5 - (i % 3)) : ''; }).join('');
     return stand({ ...breath(t), stretch: 0.01 * wave(t, 2.4) - 0.028 * sad, tilt: 5 * bite + 3 * sad + 1.4 * chewing * wave(t, 0.6), chew: chewing * (0.5 + 0.5 * wave(t, 0.3)), look: [7 * (1 - bite) * (1 - chewing), -2 + 2 * sad], blink: Math.max(beat(t, [0.6, 3.4, 4.3]), chewing * 0.55), earLeft: -5 * sad + 3 * chewing * wave(t, 0.6), earRight: 5 * sad - 3 * chewing * wave(t, 0.6),
       front: () => part.cookie.whole(...held, mix(0, -14)), armRight: () => part.arms.right.up(elbow, hand), over: () => crumbs });
   } },
-  nap: { title: 'Out of cookies', when: 'Your plan limit is used up', seconds: 4.8, draw: (t) => {
+  sleep: { seconds: 4.8, draw: (t) => {
     const b = wave(t, 2.4);
     return zzz(t, 4.8) + stand({ stretch: -0.02 + 0.02 * b, belly: 0.02 * wave(t, 2.4, -0.1), tilt: 7 + 2.5 * wave(t, 2.4, -0.15), asleep: true, earLeft: -4 + 2 * b, earRight: 6 * beat(t, [3.6, 3.85], 0.12), top: () => part.snore(19 - 11 * wave(t, 2.4, 0.05)) });
   } },
-  debug: { title: 'Hit an error', when: 'Claude stopped with an error', seconds: 4.8, draw: (t) => {
+  error: { seconds: 4.8, draw: (t) => {
     const { bug } = touch;
     if (bug) return stand({ ...breath(t), tilt: 1 - bug.angle * 0.13, lean: bug.angle * 0.2, armRight: part.arms.right.grip, over: () => part.bat(bug.angle) }) + show(1.5 * bug.hit, impact()) + (bug.flat ? part.fly(bug.x, 522, 0.4, 188) : part.fly(bug.x, bug.y, Math.floor(t * 25) % 2 ? 0.45 : 1));
     const angle = keys(t, [[0.8, 0], [1.6, -36], [2.05, -38], [2.17, 9], [2.35, 3], [2.6, 0]]), hit = clamp(1 - Math.abs(t - 2.3) / 0.22), sits = t > 2.7 && t < 4, buzz = sits || (t > 1.1 && t < 2) ? 0 : 1;
@@ -87,18 +141,18 @@ const all = {
     return stand({ ...breath(t), tilt: keys(t, [[0.6, 1], [1.2, 5], [2.05, 6], [2.3, 1], [2.9, -2], [3.9, -2], [4.6, 1], [4.8, 1]]), lean: keys(t, [[0.9, 0], [1.7, -7], [2.05, -7], [2.2, 9], [2.7, 0]]), look: keys(t, [[0.6, [6, 0]], [1.1, [7, 4]], [2.1, [7, 4]], [2.35, [4, -3]], [2.8, [2, -5]], [3.9, [2, -5]], [4.4, [6, -1]], [4.8, [6, 0]]]), blink: beat(t, [3.2, 3.5]), earLeft: 14 * beat(t, [2.25], 0.2), earRight: -14 * beat(t, [2.25], 0.2), armRight: part.arms.right.grip, over: () => part.bat(angle) })
       + show(1.5 * hit, impact()) + part.fly(x + loop[0] + buzz * 3 * wave(t, 0.15), y + loop[1] + buzz * 3 * wave(t, 0.2), sits ? 0.75 : Math.floor(t * 12.5 + 0.01) % 2 ? 0.45 : 1);
   } },
-  think: { title: 'Thinking', when: 'You sent a prompt', seconds: 4.8, draw: (t) => {
+  think: { seconds: 4.8, draw: (t) => {
     const idea = keys(t, [[2.8, 0], [3, 1], [4.4, 1], [4.8, 0]]), pop = keys(t, [[2.85, 0], [3.05, 1.2], [3.2, 1], [4.4, 1], [4.55, 0]]), mix = (a, b) => a + (b - a) * idea, s = (1 - idea) * wave(t, 0.4);
     return stand({ ...breath(t), tilt: mix(6, -3) + 1.2 * s, look: [mix(4, 5), -5], blink: beat(t, [0.9, 2.1, 3]), earLeft: 14 * beat(t, [3], 0.25), earRight: -14 * beat(t, [3], 0.25),
       armRight: () => part.arms.right.up([mix(438, 384), mix(214, 288)], [mix(292, 398) + 9 * s, mix(100, 196) + 5 * s]) })
       + [[366, 34, 0], [408, 72, 0.35]].map(([x, y, d], i) => show(keys(t, [[0.3 + d, 0], [0.5 + d, 1], [2.5, 1], [2.7, 0]]), at(x, y, 10 + 6 * wave(t, 1.2, i / 3), part.question(), 1 - i * 0.3))).join('') + (pop > 0.01 ? at(318, 6, 8, part.bulb(), pop) : '');
   } },
-  helper: { title: 'One helper', when: '1 subagent is running', seconds: 2.4, draw: (t) => {
+  'one-helper': { seconds: 2.4, draw: (t) => {
     const b = wave(t, 0.6), s = wave(t, 1.2);
     return stand({ stretch: 0.014 * b, belly: -0.012 * b, tilt: 6 * s, lean: 9 * s, blink: 0.55, look: [0, 1], earLeft: 5 * b, earRight: -5 * b, armLeft: () => part.arms.left.rest(6 + 5 * b), armRight: () => part.arms.right.rest(-6 - 5 * b), top: part.headphones })
       + [0, 1, 2].map((i) => { const p = (t / 2.4 + i / 3) % 1, left = i === 1; return show(2.6 * Math.sin(p * Math.PI), at((left ? 24 : 372) + (left ? -26 : 40) * p + 9 * Math.sin(p * 9), 150 - 170 * p, 8 * Math.sin(p * 9), i === 2 ? part.notes.pair() : part.notes.one(), 0.8 + 0.3 * p)); }).join('');
   } },
-  juggle: { title: 'Many helpers', when: '2 or more subagents are running', seconds: 2.4, draw: (t) => {
+  'many-helpers': { seconds: 2.4, draw: (t) => {
     // Three cookies, half a second in the air each way, and a short rest in each paw.
     const CYCLE = 1.2, FLY = 0.7, TOP = 262, y0 = 236, out = [-24, 416], into = [4, 388];
     const rest = (from) => { const w = (((t - from) / 0.4) % 1 + 1) % 1; return w < 0.45 ? [w / 0.45, 22 * Math.sin((w / 0.45) * Math.PI)] : [1 - smooth((w - 0.45) / 0.55), 0]; };
@@ -110,14 +164,14 @@ const all = {
     }).join('');
     return stand({ stretch: 0.012 * wave(t, 0.4), tilt: 4 * wave(t, 1.2), look: [7 * wave(t, 1.2, 0.1), -5], earLeft: 5 * wave(t, 0.4, 0.2), earRight: -5 * wave(t, 0.4, 0.2), armLeft: () => part.arms.left.up([-4, 342], [lx, ly + 40]), armRight: () => part.arms.right.up([374, 342], [rx, ry + 40]), over: () => cookies });
   } },
-  sweep: { title: 'Cleaning up', when: 'Claude compacts the conversation', seconds: 2.4, draw: (t) => {
+  'clean-up': { seconds: 2.4, draw: (t) => {
     const s = wave(t, 1.2), a = 37 + 10 * s, r = a * TAU / 360, gx = 212 + 12 * s, gy = 506 - 258 * Math.cos(r), on = (d) => [gx + d * Math.sin(r), gy + d * Math.cos(r)];
     const dust = [0, 1, 2, 3].map((i) => { const p = ((t / 1.2 + 0.86 - i * 0.05) % 1) / 0.62; return p < 1 ? show(2.4 * (1 - p), part.dust(432 + (46 + i * 16) * p, 516 - (12 + 17 * i) * p, 5 + (13 - i * 1.5) * Math.sin(Math.min(1, p * 1.4) * 1.57))) : ''; }).join('');
     const scraps = ['#ff8fa3', '#fff', '#6fa8f5'].map((c, i) => { const p = ((t / 1.2 + 0.84 - i * 0.04) % 1) / 0.7; return p < 1 ? show(3 * (1 - p), at(430 + (70 + 12 * i) * p, 518 - (150 + 50 * i) * p * (1 - p), 300 * p + 40 * i, box('M-8 -6L8 -7L7 7L-7 6Z', c, 3.5))) : ''; }).join('');
     return stand({ ...breath(t), lean: 9 + 8 * s, tilt: 4 + 3 * s, look: [7, 5], blink: beat(t, [1.75]), earLeft: 5 * wave(t, 1.2, -0.12), earRight: 5 * wave(t, 1.2, -0.12),
       armLeft: () => part.arms.left.desk([8, 388], on(-22)), armRight: () => part.arms.right.desk([380, 366], on(70)), over: () => part.broom(gx, gy, -a) + part.paws.over(...on(-22), -20) + part.paws.over(...on(70), 30) }) + dust + scraps;
   } },
-  dig: { title: 'Searching', when: 'Claude searches files or the web', seconds: 4.8, draw: (t) => {
+  search: { seconds: 4.8, draw: (t) => {
     const found = keys(t, [[2.7, 0], [3.1, 1], [4.25, 1], [4.7, 0]]), d = 1 - found, mix = (a, b) => a + (b - a) * found, f = TAU * t / 0.4;
     const right = [mix(372 + 26 * Math.cos(f), 398), mix(494 + 22 * Math.sin(f), 176)], left = [mix(306 - 26 * Math.cos(f), 62), mix(494 - 22 * Math.sin(f), 420)];
     const clods = Array.from({ length: 7 }, (_, i) => { const at0 = t / 0.8 + i / 7, p = at0 % 1, born = t - p * 0.8; return born < 2.6 && born > -0.75 || t > 4.7 ? part.soil.clod(350 + (70 + (i * 37) % 70) * p * (i % 3 ? 1 : 0.55), 505 - (4 * (150 + (i * 53) % 110)) * p * (1 - p) + 16 * p, 6 + i % 4, i * 50 + 300 * p) : ''; }).join('');
@@ -125,29 +179,29 @@ const all = {
       front: () => part.soil.hole(), armLeft: () => part.arms.limb([mix(112, 64), mix(318, 292)], [mix(190, 14), mix(430, 360)], left, mix(0.12, 0.3)), armRight: () => part.arms.right.up([mix(410, 386), mix(392, 290)], right),
       over: () => part.soil.lip() + clods + part.soil.mound() + (found > 0.35 ? at(right[0] + 2, right[1] - 20, -24, part.bone(), 1.75) : '') }) + show(keys(t, [[3.05, 0], [3.2, 1], [4.1, 1], [4.25, 0]]) * (0.65 + 0.5 * wave(t, 0.4)), mark('M448 92L462 76M464 128L484 124M398 88L396 68', 5.5));
   } },
-  doze: { title: 'Falling asleep', when: 'You are away, then come back', seconds: 4.8, draw: (t) => {
+  doze: { seconds: 4.8, draw: (t) => {
     const yawn = keys(t, [[0.2, 0], [0.6, 1], [1.15, 1], [1.45, 0]]), nod = keys(t, [[1.4, 0], [1.95, 9], [2.1, 3], [2.6, 13], [2.78, 5], [3.3, 17], [3.8, 17], [3.88, -5], [4.5, 0]]), jump = clamp(1 - Math.abs(t - 4) / 0.16), shock = t > 3.82 && t < 4.4;
     return stand({ ...breath(t), lift: 34 * Math.sin(jump * Math.PI / 2), stretch: 0.035 * yawn - 0.0022 * nod + 0.03 * jump, tilt: nod - 7 * yawn, chew: 0.6 * yawn, asleep: (t > 2.95 && t < 3.82) || yawn > 0.7, blink: Math.max(yawn, keys(t, [[1.4, 0], [1.95, 0.9], [2.1, 0.35], [2.6, 1], [2.78, 0.5], [3, 1], [3.8, 1], [3.86, 0]]), beat(t, [4.55])), look: [0, shock ? -2 : 2],
       earLeft: 30 * jump, earRight: -30 * jump, top: () => (yawn > 0.05 ? part.yawn(yawn) : ''),
       ...(shock ? { armLeft: () => part.arms.left.up([-2, 306], [6, 238 - 16 * jump]), armRight: () => part.arms.right.up([372, 304], [370, 238 - 16 * jump]) } : {}) })
       + [0, 1].map((i) => { const p = clamp((t - 2.9 - i * 0.35) / 0.9); return t < 3.82 ? show(4 * p, at(338 + 50 * p, 150 - 90 * p, 6, part.sleepMark(), 0.55 + 0.4 * p)) : ''; }).join('') + show(keys(t, [[3.84, 0], [3.9, 1], [4.4, 1], [4.55, 0]]), at(362, 36, 10, mark('M0 -34L0 2', 9) + spot(0, 20, 6, 6)));
   } },
-  build: { title: 'Building', when: '3 or more sessions are working', seconds: 2.4, draw: (t) => {
+  'many-sessions': { seconds: 2.4, draw: (t) => {
     const BEAT = 0.8, u = (t % BEAT) / BEAT, k = Math.min(2, Math.floor(t / BEAT)), heights = [36, 24, 12, 0], after = u >= 0.5, h = heights[k + (after ? 1 : 0)] * (k === 0 ? keys(t, [[0, 0.05], [0.14, 1]]) : 1), y = 440 - heights[k + 1] - 30;
     const [hx, hy, a] = keys(u, [[0, [384, 320, 40]], [0.3, [366, 262, -14]], [0.5, [386, y, 92]], [0.62, [386, y - 5, 82]], [1, [384, 320, 40]]]), hit = clamp(1 - Math.abs(u - 0.56) / 0.12);
     return stand({ ...breath(t), stretch: 0.012 * wave(t, BEAT) - 0.02 * hit, lean: 5 + 7 * hit, tilt: 4 + 3 * hit, look: [7, 4], blink: hit, earLeft: 8 * hit, earRight: -8 * hit, top: part.hardHat, front: () => part.crate() + part.nail(h), armRight: () => bent(null, () => at(hx, hy, a, part.hammer())) + part.arms.right.up([398, (288 + hy) / 2 + 18], [hx, hy]) })
       + show(1.6 * hit, mark('M450 424L434 430M506 424L522 430M510 402L526 394', 5.5));
   } },
-  read: { title: 'Reading', when: 'Now and then, when nothing happens', seconds: 4.8, draw: (t) => {
+  read: { seconds: 4.8, draw: (t) => {
     const turn = keys(t, [[3, 1], [3.7, -1]]), scan = keys(t, [[0, -6], [1, 6], [1.2, -6], [2.2, 6], [2.5, 0], [3.1, 6], [3.7, -6], [4.6, 6], [4.8, -6]]), rustle = 3 * beat(t, [3.05, 3.7], 0.2);
     return stand({ ...breath(t), tilt: 1.5 + scan * 0.25, look: [scan, 4], blink: beat(t, [1.1, 2.6, 4.6]), chew: 0.5 * beat(t, [2.4, 2.7], 0.15), earRight: -12 * beat(t, [4.1], 0.14), top: part.glasses, armLeft: () => part.arms.left.desk([24, 372], [76, 372 - rustle]), armRight: () => part.arms.right.desk([374, 372], [338, 372 - rustle]), over: () => part.newspaper(turn, rustle) + part.paws.over(66, 372 - rustle, -20) + part.paws.over(346, 372 - rustle, 20) });
   } },
-  carry: { title: 'Carrying', when: 'Claude makes a new worktree', seconds: 2.4, draw: (t) => {
+  carry: { seconds: 2.4, draw: (t) => {
     const s = wave(t, STEP), phase = t / STEP, dy = -14 - 5 * wave(t, STEP / 2, 0);
     return stand({ lift: 18 + 4 * wave(t, STEP / 2, 0.1), lean: -3 + 7 * s, tilt: -2 - 3 * wave(t, STEP, -0.08), look: [5, 0], blink: beat(t, [1.5]), earLeft: 8 * wave(t, STEP / 2, -0.15) + 3, earRight: 6 * wave(t, STEP / 2, -0.15) + 2,
       legs: () => walking(phase), armLeft: () => part.arms.left.desk([-4, 400], [104, 432 + dy]), armRight: () => part.arms.right.desk([372, 400], [262, 432 + dy]), over: () => at(183, 372 + dy, 1.8 * s, part.parcel()) + part.paws.over(106, 434 + dy + 1.4 * -s, 10) + part.paws.over(260, 434 + dy + 1.4 * s, -10) });
   } },
-  peek: { title: 'Peeking', when: 'Hides, then looks out', seconds: 4.8, draw: (t) => {
+  peek: { seconds: 4.8, draw: (t) => {
     // At the edge of the screen half of him always shows, and he leans out further. In a doorway he hides first and comes out almost whole.
     const { out, wall = true } = touch, [hidden, rest, most] = wall ? [296, 236, 62] : [168, 156, 88], edge = out === undefined ? keys(t, [[0, hidden], [0.35, rest], [1.2, rest], [1.6, most + 0.32 * (rest - most)], [2, most], [3.7, most], [4.2, rest], [4.8, hidden]]) : rest + 8 - (rest + 8 - most) * out, up = smooth(1.1 - 2 * (edge - most) / (rest - most)), mix = (a, b) => a + (b - a) * up;
     const s = wave(t, 0.8), a = (17 + 23 * s) * TAU / 360, e = [mix(334, 376), mix(340, 286)], dog = stand({ ...breath(t), tilt: 7 - 2 * up, lean: 12, look: [6, 0], blink: beat(t, [0.8, 1.45, 3.2]), earRight: -12 * beat(t, [0.6], 0.14), armRight: () => part.arms.right.up(e, [mix(322, e[0] + 82 * Math.sin(a) - 8), mix(402, e[1] - 82 * Math.cos(a))]) });
@@ -155,19 +209,16 @@ const all = {
     const scene = `<svg x="0" y="-78" width="520" height="640" viewBox="0 -78 520 640"><g transform="translate(${n(-edge)} 0)">${dog}</g>${wall ? '' : paws}</svg>`;
     return wall ? `<g transform="translate(92 0)">${scene}${part.door()}${paws}</g>` : scene;
   } },
-  dizzy: { title: 'Dizzy', when: 'You shake him', seconds: 2.4, draw: (t) => {
+  dizzy: { seconds: 2.4, draw: (t) => {
     const stars = (front) => () => { const [cx, cy] = part.head.top, [x, y] = map(cx, cy - 20); return bent(null, () => [0, 1, 2, 3].map((i) => { const f = TAU * (t / 2.4 + i / 4), near = Math.sin(f); return near >= 0 === front ? at(x + 122 * Math.cos(f), y + 24 * near, 40 * Math.sin(f * 2), part.star(), 0.95 + 0.25 * near) : ''; }).join('')); };
     return stand({ lean: 17 * wave(t, 2.4), tilt: -8 * wave(t, 2.4, 0.08), stretch: 0.015 * wave(t, 1.2), earLeft: 9 * wave(t, 2.4, -0.15), earRight: 9 * wave(t, 2.4, -0.15), eyes: () => part.dizzyEyes(t / 1.2), armLeft: () => part.arms.left.rest(9 * wave(t, 2.4, -0.1)), armRight: () => part.arms.right.rest(9 * wave(t, 2.4, -0.1)),
       back: stars(false), top: () => part.tongue() + stars(true)() });
   } },
 };
-/** What people see together on the board. */
-export const GROUPS = { 'Free time': ['idle', 'walk', 'read', 'doze', 'peek'], 'At work': ['think', 'focus', 'toilet', 'build', 'wave', 'helper', 'juggle', 'dig', 'sweep', 'carry'], 'How it went': ['cheer', 'debug', 'hungry', 'nap'], 'Play with him': ['dizzy'] };
-export const states = Object.fromEntries(Object.values(GROUPS).flat().map((name) => [name, all[name]]));
 
 // ---- Holding on to an edge of the screen ----
 /** Where each edge lies in his coordinates. Nothing is drawn past it, so the picture can sit right against the edge. */
-export const EDGES = { left: 0, right: 508, top: 36, bottom: 531 };
+const EDGES = { left: 0, right: 508, top: 36, bottom: 531 };
 const clip = (x, y, w, h, inner) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${inner}</svg>`;
 function hang(t) {
   const loose = keys(t, [[2.4, 0], [2.8, 1], [4.1, 1], [4.5, 0]]), turn = 4 * wave(t, 2.4) + 7 * loose, kick = wave(t, 0.6), s = wave(t, 0.4), mix = (a, b) => a + (b - a) * loose, r = -turn * TAU / 360, y0 = EDGES.top;
@@ -183,17 +234,31 @@ function popUp(t) {
     armRight: () => part.arms.right.up(e, [e[0] + 82 * Math.sin(a) - 8, e[1] + (1 - up) * 120 - 82 * Math.cos(a)]) });
   return clip(-58, -78, 624, y0 + 78, `<g transform="translate(0 ${n(down)})">${dog}</g>` + part.paws.grip(62, y0, 1) + part.paws.grip(356, y0, 1 - up));
 }
-export const edges = {
-  left: (t) => all.peek.draw(t), right: (t) => `<g transform="translate(${EDGES.right} 0) scale(-1 1)">${all.peek.draw(t)}</g>`, top: hang, bottom: popUp,
+const edges = {
+  'edge-left': (t) => all.peek.draw(t), 'edge-right': (t) => `<g transform="translate(${EDGES.right} 0) scale(-1 1)">${all.peek.draw(t)}</g>`, 'edge-top': hang, 'edge-bottom': popUp,
 };
-
-/** Square, with room above for the hat at the top of a jump. */
-export const VIEW = '-58 -78 624 624';
-/** Hanging by the scruff. Only the page uses it. */
+/** Hanging by the scruff. */
 const held = () => stand({ stretch: 0.07, belly: -0.05 });
-/** One moment of a state or an edge. `hand.parts` changes parts for this picture only, for example { bat: 'wood' }. */
-export function inside(name, t = 0, hand = {}) {
-  feel(hand); if (hand.parts) wear({ ...MODELS[CURRENT], ...hand.parts });
-  try { return name === 'held' ? held() : (edges[name] ?? states[name].draw)(t); } finally { feel({}); if (hand.parts) wear(MODELS[CURRENT]); }
+/** A cookie from you: the bite and the chewing out of the longer state. */
+const eat = (t) => all.hungry.draw(t + 1.05);
+
+let worn;
+export function make({ title, parts = {} }) {
+  const own = { ...PARTS_WORN, ...parts }, dress = (set) => { if (worn !== set) { wear(set); worn = set; } };
+  dress(own);
+  return {
+    title, speed: SPEED, body: part.body, crown: 210, above: { done: 145, 'many-sessions': 65, think: 65, 'long-work': 80, 'one-helper': 50, dizzy: 50 }, swats: true, eating: 2.1,
+    // In `done` he jumps, so he draws his own shadow.
+    shadow: { standing: [182, 104], 'long-work': [285, 125], done: null },
+    edges: {
+      left: { line: EDGES.left, mouth: (out) => [190 + 72 * out, 98] }, right: { line: EDGES.right, mouth: (out) => [EDGES.right - 190 - 72 * out, 98] },
+      top: { line: EDGES.top, mouth: () => [200, 545] }, bottom: { line: EDGES.bottom, mouth: (out) => [210, 390 - 130 * out] },
+    },
+    seconds: (name) => all[name]?.seconds ?? 4.8,
+    /** `hand.parts` changes parts for this picture only, for example { bat: 'wood' }. */
+    draw(name, t = 0, hand = {}) {
+      dress(hand.parts ? { ...own, ...hand.parts } : own); feel(hand);
+      try { return { move: '', picture: ({ held, eat }[name] ?? edges[name] ?? all[name].draw)(t) }; } finally { feel({}); }
+    },
+  };
 }
-export const svg = (name, t = 0, hand = {}, view = VIEW) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}">${inside(name, t, hand)}</svg>`;

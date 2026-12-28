@@ -1,4 +1,4 @@
-# Tests the code, builds the app for macOS and Windows, and tries the Windows one on a real desktop. A tag such as v1.0.0 also makes a release with the downloads.
+# Tests the code, builds the app for macOS and Windows, and tries the Windows one on a real desktop. It builds the model in pet.json. A tag such as v1.0.0 also makes a release with the downloads.
 name: build
 on:
   push:
@@ -6,6 +6,8 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      model: { description: 'A folder in models/. Empty means the one in pet.json', required: false }
 permissions:
   contents: write
 jobs:
@@ -28,23 +30,28 @@ jobs:
         with: { workspaces: app, cache-on-failure: true }
       - run: npm ci
       - run: npm test
-      - run: npx tauri build ${{ matrix.args }}
-      - run: cargo test --release
+      - run: npm run build -- "--model=$MODEL" ${{ matrix.args }}
+        shell: bash
+        env: { MODEL: '${{ inputs.model }}' }
+      # The app needs the name and the icon of the model to compile.
+      - run: TAURI_CONFIG="$(cat gen/*/tauri.json)" cargo test --release
+        shell: bash
         working-directory: app
       - name: Install the app and try it on the desktop
         if: matrix.name == 'Windows'
         shell: pwsh
         timeout-minutes: 5
         run: |
+          $pet = Get-Content app/gen/*/tauri.json | ConvertFrom-Json
           Start-Process -Wait (Get-Item app/target/release/bundle/nsis/*-setup.exe).FullName /S
-          ./test/desktop.ps1 "$env:LOCALAPPDATA/Nudaeng/nudaeng.exe"
+          ./test/desktop.ps1 "$env:LOCALAPPDATA/$($pet.productName)/$($pet.mainBinaryName).exe" $pet.identifier
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'nudaeng-${{ matrix.name }}', path: "${{ matrix.files }}\nscreens/*", if-no-files-found: warn }
+        with: { name: 'pet-${{ matrix.name }}', path: "${{ matrix.files }}\nscreens/*", if-no-files-found: warn }
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Nudaeng $GITHUB_REF_NAME" --notes "Downloads for macOS and Windows." || true
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Downloads for macOS and Windows." || true
           gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber

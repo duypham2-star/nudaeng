@@ -1,7 +1,7 @@
 // Tools for drawing: time, paths that can bend, and the marks around him. The parts and the states use them.
 export const W = 6, TAU = 2 * Math.PI;
-/** The parts he wears now, by alias. `wear` in parts.mjs fills it. */
-export const part = {};
+/** The parts that a model drawn by code wears now, by alias. Its own code fills it. */
+export const part = { ink: '#120d08' };
 /** What a visitor's hand does to him. The page and the app set it, the GIFs leave it empty. */
 export let touch = {};
 export const feel = (hand) => { touch = hand; };
@@ -61,3 +61,12 @@ export const mark = (d, w) => (touch.edge ? line(d, w + 6).replace(part.ink, '#f
 export const spot = (x, y, rx, ry, turn = 0) => (touch.edge ? dot(x, y, rx + 3, ry + 3, '#fff', turn) : '') + dot(x, y, rx, ry, part.ink, turn);
 /** A colored rod with a black outline. */
 export const tube = (d, c, w) => line(d, w + W * 2) + `<path d="${path(d)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+// ---- What you give him ----
+const chip = (x, y, r) => dot(x, y, r, r * 0.9, '#5d3620');
+/** The same cookie for every model. whole(x, y, turn), with the bite facing him, and crumb(x, y, size). */
+export const cookie = {
+  whole: (x, y, turn) => at(x, y, turn, `<g transform="scale(-1 1)">${box('M10 -40C-14 -47 -40 -30 -41 -2C-42 26 -19 42 2 41C26 40 42 23 41 2C33 5 24 0 25 -9C16 -9 10 -17 15 -24C9 -28 7 -35 10 -40Z', '#d9995a')}${chip(-17, -16, 6)}${chip(-21, 10, 5.5)}${chip(3, 21, 6)}${chip(0, -4, 5)}${chip(23, 17, 4)}</g>`),
+  crumb: (x, y, r) => dot(x, y, r + 2.5, r * 0.85 + 2.5) + dot(x, y, r, r * 0.85, '#d9995a'),
+};
+export const heart = () => box('M0 14C-26 -4 -16 -22 -4 -17C-1 -16 0 -12 0 -10C0 -12 1 -16 4 -17C16 -22 26 -4 0 14Z', '#ff8fa3', 4.5);

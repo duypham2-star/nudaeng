@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn reads_a_session() {
-        let home = std::env::temp_dir().join(format!("nudaeng-test-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("desk-pet-test-{}", std::process::id()));
         let (sessions, project) = (home.join(".claude/sessions"), home.join(".claude/projects/some-project"));
         fs::create_dir_all(&sessions).unwrap();
         fs::create_dir_all(project.join("abc/subagents")).unwrap();

@@ -12,28 +12,28 @@ test('nothing runs', () => assert.deepEqual(after([0, session()]), { state: 'idl
 test('a prompt', () => { const it = after([-1, session({ promptedAt: 0 })], [1, busy()]); assert.equal(it.state, 'think'); assert.deepEqual(it.news, [['On it!', 2.5]]); });
 test('a tool from an earlier prompt does not count', () => assert.equal(after([5, busy(used('Grep', -20))]).state, 'think'));
 test('searching and writing', () => {
-  assert.equal(after([10, busy(used('Grep', 9))]).state, 'dig');
-  const it = after([10, busy(used('Edit', 9))]); assert.equal(it.state, 'focus'); assert.equal(it.line, 'Writing in shop');
+  assert.equal(after([10, busy(used('Grep', 9))]).state, 'search');
+  const it = after([10, busy(used('Edit', 9))]); assert.equal(it.state, 'work'); assert.equal(it.line, 'Writing in shop');
 });
-test('ordinary states do not flicker', () => { assert.equal(after([10, busy(used('Edit', 9))], [12, busy(used('Grep', 11))]).state, 'focus'); assert.equal(after([10, busy(used('Edit', 9))], [17, busy(used('Grep', 16))]).state, 'dig'); });
+test('ordinary states do not flicker', () => { assert.equal(after([10, busy(used('Edit', 9))], [12, busy(used('Grep', 11))]).state, 'work'); assert.equal(after([10, busy(used('Edit', 9))], [17, busy(used('Grep', 16))]).state, 'search'); });
 test('a question comes first and stays', () => {
   const asks = session({ status: 'waiting', waitingFor: 'permission prompt' }), it = after([10, busy()], [11, asks], [500, asks, busy({ id: 'b' })]);
-  assert.equal(it.state, 'wave'); assert.equal(it.must, 'shop needs your answer');
+  assert.equal(it.state, 'question'); assert.equal(it.must, 'shop needs your answer');
   assert.equal(after([1, asks, { ...asks, id: 'b' }]).must, '2 sessions need your answer');
   assert.equal(after([1, session({ status: 'waiting', waitingFor: 'dialog open' })]).state, 'idle');
 });
 test('finished', () => {
-  const it = after([10, busy()], [6 * 60, session()]); assert.equal(it.state, 'cheer'); assert.deepEqual(it.news, [['shop is done, after 6 minutes', 8]]);
+  const it = after([10, busy()], [6 * 60, session()]); assert.equal(it.state, 'done'); assert.deepEqual(it.news, [['shop is done, after 6 minutes', 8]]);
   assert.equal(after([10, busy()], [20, session()], [40, session()]).state, 'idle');
 });
 test('you stopped it', () => assert.deepEqual(after([10, busy()], [20, session({ stoppedAt: START + 19000 })]).news, []));
 test('errors', () => {
-  const it = after([10, busy()], [20, session({ failedAt: START + 19000, failure: 'server_error' })]); assert.equal(it.state, 'debug'); assert.equal(it.news[0][0], 'shop stopped with an error');
-  assert.equal(after([10, busy()], [20, session({ failedAt: START + 19000, failure: 'rate_limit' })]).state, 'nap');
+  const it = after([10, busy()], [20, session({ failedAt: START + 19000, failure: 'server_error' })]); assert.equal(it.state, 'error'); assert.equal(it.news[0][0], 'shop stopped with an error');
+  assert.equal(after([10, busy()], [20, session({ failedAt: START + 19000, failure: 'rate_limit' })]).state, 'sleep');
 });
 test('helpers, many sessions, long tasks, tidying and worktrees', () => {
-  assert.equal(after([5, busy({ helpers: 1 })]).state, 'helper'); assert.equal(after([5, busy({ helpers: 3 })]).line, '3 helpers are running');
+  assert.equal(after([5, busy({ helpers: 1 })]).state, 'one-helper'); assert.equal(after([5, busy({ helpers: 3 })]).line, '3 helpers are running');
   assert.equal(after([5, busy(), busy({ id: 'b', name: 'api' }), busy({ id: 'c' })]).line, '3 sessions at work: api, shop');
   assert.equal(after([12 * 60, busy(used('Bash', 12 * 60 - 1))]).line, 'This takes a while. 12 minutes so far.');
-  assert.equal(after([60, busy({ compactedAt: START + 55000 })]).state, 'sweep'); assert.equal(after([60, busy(used('EnterWorktree', 55))]).state, 'carry');
+  assert.equal(after([60, busy({ compactedAt: START + 55000 })]).state, 'clean-up'); assert.equal(after([60, busy(used('EnterWorktree', 55))]).state, 'carry');
 });

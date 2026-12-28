@@ -1,0 +1,43 @@
+// npm run pictures: draws every state of the chosen model as a looping GIF with a clear background, and all of them on one board, board.gif and board.png. The results go to out/<model>/.
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { EDGES, GROUPS } from '../states.mjs';
+import { VIEW, board, still, svg } from './board.mjs';
+import { ROOT, chosen, model } from './load.mjs';
+
+const run = promisify(execFile), FPS = 25, AT_ONCE = 8, MARGIN = 6;
+const name = chosen(process.argv), it = await model(name), out = join(ROOT, 'out', name), tmp = mkdtempSync(join(tmpdir(), 'desk-pet-')), names = Object.values(GROUPS).flat();
+const [left, top, SIZE] = VIEW.split(' ').map(Number), EDGE = { edge: true };
+mkdirSync(out, { recursive: true });
+
+const each = async (list, work) => { const queue = [...list]; await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (queue.length) await work(queue.shift()); })); };
+const input = (name, fps = FPS) => ['-framerate', fps, '-i', join(tmp, `${name}-%03d.png`)];
+async function render(jobs) {
+  const frames = jobs.flatMap((job) => Array.from({ length: Math.round(job.seconds * (job.fps ?? FPS)) }, (_, i) => ({ job, i })));
+  await each(frames, async ({ job, i }) => {
+    const file = join(tmp, `${job.name}-${String(i).padStart(3, '0')}`);
+    writeFileSync(`${file}.svg`, job.draw(i / (job.fps ?? FPS)));
+    await run('rsvg-convert', ['-w', job.width, `${file}.svg`, '-o', `${file}.png`]);
+  });
+}
+/** The smallest box that holds every frame. There is no margin on the side that touches the edge of the screen. */
+async function bounds(name, flush) {
+  const { stderr } = await run('ffmpeg', ['-hide_banner', ...input(name), '-vf', 'alphaextract,bbox=min_val=128', '-f', 'null', '-'], { maxBuffer: 1e8 });
+  const found = [...stderr.matchAll(/x1:(\d+) x2:(\d+) y1:(\d+) y2:(\d+)/g)].map((m) => m.slice(1).map(Number)), side = (i, pick) => pick(...found.map((f) => f[i])), room = (at) => (flush === at ? 0 : MARGIN);
+  const x = Math.max(0, side(0, Math.min) - room('left')), y = Math.max(0, side(2, Math.min) - room('top'));
+  return { x, y, w: Math.min(SIZE, side(1, Math.max) + room('right') + 1) - x, h: Math.min(SIZE, side(3, Math.max) + room('bottom') + 1) - y };
+}
+/** A GIF pixel is either solid or clear, so half-clear pixels are decided first. */
+const gif = (name, crop, fps) => run('ffmpeg', ['-v', 'error', '-y', ...input(name, fps), '-filter_complex', `${crop ? `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},` : ''}format=rgba,lutrgb=a='if(gte(val,128),255,0)',split[a][b];[a]palettegen=max_colors=${crop ? 96 : 160}:reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128`, '-loop', 0, join(out, `${name}.gif`)]);
+
+try {
+  await render(names.map((state) => ({ name: state, seconds: it.seconds(state), width: SIZE, draw: (t) => svg(it, state, t, EDGE) })));
+  const boxes = await Promise.all(names.map((state) => bounds(state))), all = board(it);
+  await render([all, ...EDGES.map((side) => ({ name: `edge-${side}`, seconds: 4.8, width: SIZE, draw: (t) => svg(it, `edge-${side}`, t, { ...EDGE, wall: false }) }))]);
+  await each([...names.keys()], (i) => gif(names[i], boxes[i])); await gif(all.name, null, all.fps); await still(it, join(out, 'board.png'));
+  await each(EDGES, async (side) => gif(`edge-${side}`, await bounds(`edge-${side}`, side)));
+  console.log(`Done: ${names.length + EDGES.length} GIFs, board.gif and board.png in ${out}`);
+} finally { rmSync(tmp, { recursive: true }); }

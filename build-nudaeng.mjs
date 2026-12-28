@@ -55,7 +55,7 @@ try {
     await render([all]);
     await each([...names.keys()], (i) => gif(names[i], boxes[i])); await gif(all.name, null, all.fps);
     writeFileSync(join(tmp, 'still.svg'), all.draw(2.95)); await run('rsvg-convert', ['-w', 2130, join(tmp, 'still.svg'), '-o', join(out, 'board.png')]);
-    await render([{ name: 'debug-wood-bat', seconds: states.debug.seconds, width: SIZE, draw: (t) => svg('debug', t, { ...EDGE, bat: '#c98f52' }) }]); await gif('debug-wood-bat', boxes[names.indexOf('debug')]);
+    await render([{ name: 'debug-wood-bat', seconds: states.debug.seconds, width: SIZE, draw: (t) => svg('debug', t, { ...EDGE, parts: { bat: 'wood' } }) }]); await gif('debug-wood-bat', boxes[names.indexOf('debug')]);
     await render(Object.keys(edges).map((side) => ({ name: `edge-${side}`, seconds: 4.8, width: SIZE, draw: (t) => svg(side, t, { ...EDGE, wall: false }) })));
     await each(Object.keys(edges), async (side) => { const b = await bounds(`edge-${side}`, side); await gif(`edge-${side}`, b); console.log(`edge-${side}.gif ${b.w}x${b.h}`); });
     names.forEach((name, i) => console.log(`${name}.gif ${boxes[i].w}x${boxes[i].h}`));
@@ -63,9 +63,10 @@ try {
 } finally { rmSync(tmp, { recursive: true }); }
 for (const name of names) writeFileSync(join(out, `${name}.svg`), svg(name));
 
-/** Both files in one script, because a browser refuses to load modules from disk. */
+/** All files in one script, because a browser refuses to load modules from disk. */
 const source = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace(/^export /gm, '');
-writeFileSync(new URL('app/pet.js', import.meta.url), `${readFileSync(new URL('app/shim.js', import.meta.url), 'utf8')}\n${source('nudaeng.mjs')}\n{\n${source('nudaeng-play.mjs')}\n}\n`);
+const script = `${['draw.mjs', 'parts.mjs', 'models.mjs', 'nudaeng.mjs'].map(source).join('\n')}\n{\n${source('nudaeng-play.mjs')}\n}`;
+writeFileSync(new URL('app/pet.js', import.meta.url), `${readFileSync(new URL('app/shim.js', import.meta.url), 'utf8')}\n${script}\n`);
 writeFileSync(join(out, 'play.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nudaeng</title>
 <style>
 body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#dcebe4;color:#120d08;font:500 16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
@@ -77,8 +78,5 @@ button:hover{background:#f7ecd6}button[aria-pressed=true]{background:#e4c896}but
 </style>
 <p id="hint" aria-live="polite"></p><svg id="stage" role="img" aria-label="Nudaeng the dog"></svg><div id="states"></div>
 <script type="module">
-${source('nudaeng.mjs')}
-{
-${source('nudaeng-play.mjs')}
-}
+${script}
 </script></html>`);

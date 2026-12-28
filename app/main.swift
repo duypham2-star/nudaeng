@@ -36,7 +36,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings = js.objectForKeyedSubscript("PET"); fit()
         guard let file = Bundle.main.url(forResource: "pet", withExtension: "js"), let code = try? String(contentsOf: file, encoding: .utf8) else { NSLog("Nudaeng: pet.js is missing"); exit(1) }
         js.evaluateScript(code)
-        tick = js.objectForKeyedSubscript("tick"); send = js.objectForKeyedSubscript("send"); pet = js.objectForKeyedSubscript("nudaeng")
+        tick = js.objectForKeyedSubscript("tick"); send = js.objectForKeyedSubscript("send"); pet = js.objectForKeyedSubscript("pet")
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength); status.button?.image = face(); status.button?.toolTip = "Nudaeng"
         let menu = NSMenu(); menu.delegate = self; status.menu = menu

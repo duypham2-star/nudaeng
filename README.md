@@ -8,6 +8,8 @@ This is an unofficial fan project. The character Nudaeng (누댕이) belongs to 
 
 ## Start him
 
+Download or clone this repository, then run this in its folder:
+
 ```sh
 app/build.sh --run
 ```
@@ -36,16 +38,48 @@ node build-nudaeng.mjs --page   # only the page and the script for the app
 
 The first command also needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg`. The results go to `out/nudaeng/`. Open `play.html` there to play with him in a browser.
 
+## Change a part, or the whole model
+
+Every part of him has an alias, and `models.mjs` picks a variant for each alias:
+
+```js
+const nudaeng = {
+  fur: 'cream',
+  ears: 'floppy',
+  bat: 'yellow',
+  // 41 more
+};
+export const MODELS = {
+  nudaeng,
+  cocoa: { ...nudaeng, fur: 'cocoa', ears: 'pointed', eyes: 'round', bat: 'wood' },
+};
+export const CURRENT = 'nudaeng';
+```
+
+| To | Do this |
+| --- | --- |
+| Replace a part | Change its value in `models.mjs` |
+| Add a variant | In `parts.mjs`, copy a variant of the same part, give it a new name and change the drawing |
+| Add a model | Add a line to `MODELS`, with only the parts that differ |
+| Swap the model | Change `CURRENT` |
+
+Then run `app/build.sh --run`. A name that does not exist stops the build, and the message lists the names that do.
+
+The code uses only the alias, as in `part.bat(angle)`. A new variant must take the same values as the one it replaces, and use the same coordinates. The sitting pose (`seated`) has its own head, so other ears or eyes do not show there.
+
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `nudaeng.mjs` | Draws him: body, props, 20 states, 4 edges |
+| `models.mjs` | Which variant every part has, for each model |
+| `parts.mjs` | The drawings: every part with its variants |
+| `nudaeng.mjs` | What he does: 20 states and 4 edges |
+| `draw.mjs` | Tools for time, bending paths and outlines |
 | `nudaeng-play.mjs` | Behavior: walking, dragging, petting, edges, reactions |
 | `build-nudaeng.mjs` | Writes the GIFs, the board, the page and `app/pet.js` |
 | `app/main.swift` | The window, the pointer, the menu, sizes |
 | `app/Claude.swift` | Turns Claude's events into a state and a line to say |
 | `app/Bubble.swift` | The speech bubble |
-| `app/Picture.swift` | Draws the SVG from `nudaeng.mjs` |
+| `app/Picture.swift` | Draws the SVG on the screen |
 | `app/shim.js` | The browser functions that the behavior file needs inside the app |
 | `dog.mjs`, `build.mjs` | Three earlier dogs of our own design |

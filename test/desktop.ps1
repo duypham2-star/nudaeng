@@ -53,10 +53,13 @@ function Up { [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Mill
 function Drag($x1, $y1, $x2, $y2) { Point $x1 $y1; Start-Sleep -Milliseconds 400; Down; for ($i = 1; $i -le 24; $i++) { Point ([int]($x1 + ($x2 - $x1) * $i / 24)) ([int]($y1 + ($y2 - $y1) * $i / 24)) }; Start-Sleep -Milliseconds 400; Up; Start-Sleep 2 }
 
 Point 300 300
-$pet = Start-Process $App -PassThru; Start-Sleep 8
+$pet = Start-Process $App -PassThru; $clock = [Diagnostics.Stopwatch]::StartNew()
 try {
   $front = [Win]::GetForegroundWindow()
-  $a = Find '1-start'; Check 'he is on the right edge' ($a -and $a.Right -ge $work.Right - 8)
+  # The first start of the web view can take long on a slow machine.
+  do { Start-Sleep 1; $a = Find '1-start' } until ($a -or $clock.Elapsed.TotalSeconds -gt 40)
+  'he shows up {0:n0} seconds after the start' -f $clock.Elapsed.TotalSeconds; Start-Sleep 2; $a = Find '1-start'
+  Check 'he is on the right edge' ($a -and $a.Right -ge $work.Right - 8)
   Check 'the window behind gets clicks beside him' ((Owner 300 300) -eq $green.Id)
   Point 300 300; Down; Up; Start-Sleep 1; Check 'a click beside him arrives behind' ((Test-Path $log) -and (Get-Content $log).Count -ge 1)
   $clicks = @(Get-Content $log -ErrorAction Ignore).Count

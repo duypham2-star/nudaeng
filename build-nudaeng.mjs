@@ -4,11 +4,12 @@ import { execFile } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { GROUPS, VIEW, edges, inside, states, svg } from './nudaeng.mjs';
 
 const run = promisify(execFile), FPS = 25, AT_ONCE = 8, MARGIN = 6;
-const out = new URL('out/nudaeng/', import.meta.url).pathname, tmp = mkdtempSync(join(tmpdir(), 'nudaeng-')), names = Object.keys(states);
+const out = fileURLToPath(new URL('out/nudaeng/', import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'nudaeng-')), names = Object.keys(states);
 const [left, top, SIZE] = VIEW.split(' ').map(Number), EDGE = { edge: true };
 mkdirSync(out, { recursive: true });
 

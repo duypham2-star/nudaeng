@@ -15,7 +15,7 @@ When someone asks for a new pet, model or character and gives pictures, follow t
    - Take a state only when a picture really shows it. A state without a picture uses the nearest one and still moves.
    - No name was given? Take one from the pictures or the folder.
 4. **Check him.** Open the board that the command names, `out/<name>/board.png`. He must stand upright on the same line in every cell, at about the same size, without a background. Correct what is wrong in `models/<name>/model.json`, for example `"walks": "left"` when his walking pictures look to the left, or a `size` for one picture. To take other pictures, delete `models/<name>` and import again. After a change, `npm run page` draws the board again.
-5. **Start him** with `npm start`, in the background. The first start compiles for some minutes. To give him to others: `npm run build`.
+5. **Start him** with `npm start`. The first time it compiles for some minutes. It ends with `<Name> is running`, and he stays on the desktop after your session. To give him to others: `npm run build`.
 6. **Report** which picture shows which state, which states have no picture, and what the command noted.
 
 Only use pictures that the person may use. If they show a known character, say so before you publish them.

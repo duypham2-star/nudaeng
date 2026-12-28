@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node tools/app.mjs dev",
+    "start": "node tools/app.mjs start",
+    "dev": "node tools/app.mjs dev",
     "build": "node tools/app.mjs build",
     "new": "node tools/new.mjs",
     "page": "node tools/browser.mjs",

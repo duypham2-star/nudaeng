@@ -58,9 +58,10 @@ The app takes his name and his face as its icon. [models/README.md](models/READM
 | Command | What it does |
 | --- | --- |
 | `npm run new -- <Name> <folder>` | Makes a model from pictures and chooses it |
-| `npm start` | Runs the chosen model on your desktop |
+| `npm start` | Puts the chosen model on your desktop. He stays when you close the terminal |
 | `npm run page` | Makes a page to play with him in a browser, and the board. No Rust needed |
 | `npm run build` | Makes the app and the installer |
+| `npm run dev` | Runs him while you work on the code. He stops with the command |
 | `npm test` | Tests the behavior, every model, and what he makes of Claude's sessions |
 | `npm run pictures` | Draws every state as a GIF. Needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg` |
 

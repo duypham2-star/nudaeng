@@ -25,7 +25,7 @@ export function board(model) {
     cells.forEach((cell, i) => { const x = PAD + CELL * (i % PER), top = y + ROW * Math.floor(i / PER); live.push([cell, x + (CELL - ART) / 2, top]); parts.push(text(x + CELL / 2, top + ART + 34, 29, cell.title, 700), text(x + CELL / 2, top + ART + 64, 21, cell.when, 500, '#3f5a4e')); });
     y += ROW * Math.ceil(cells.length / PER);
   }
-  const draw = (t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${y + 10}"><rect width="${W}" height="${y + 10}" fill="#dcebe4"/>${parts.join('')}${live.map(([cell, x, top]) => `<svg x="${x}" y="${top}" width="${ART}" height="${ART}" viewBox="${VIEW}">${cell.draw(t)}</svg>`).join('')}</svg>`;
+  const draw = (t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${y + 10}"><rect width="${W}" height="${y + 10}" fill="#dcebe4"/>${parts.join('')}${live.map(([cell, x, top]) => `<svg x="${x}" y="${top}" width="${ART}" height="${ART}" viewBox="${VIEW}" overflow="visible">${cell.draw(t)}</svg>`).join('')}</svg>`;
   return { name: 'board', seconds: 4.8, width: 1280, fps: 12.5, draw };
 }
 /** The board as a PNG file. */

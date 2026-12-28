@@ -31,11 +31,13 @@ jobs:
       - run: npx tauri build ${{ matrix.args }}
       - run: cargo test --release
         working-directory: app
-      - name: Try the app on the desktop
+      - name: Install the app and try it on the desktop
         if: matrix.name == 'Windows'
         shell: pwsh
         timeout-minutes: 5
-        run: ./test/desktop.ps1 app/target/release/nudaeng.exe
+        run: |
+          Start-Process -Wait (Get-Item app/target/release/bundle/nsis/*-setup.exe).FullName /S
+          ./test/desktop.ps1 "$env:LOCALAPPDATA/Nudaeng/nudaeng.exe"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'nudaeng-${{ matrix.name }}', path: "${{ matrix.files }}\nscreens/*", if-no-files-found: warn }

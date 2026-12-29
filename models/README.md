@@ -21,6 +21,7 @@ This copies the pictures into `models/miso/`, chooses him in `pet.json`, and dra
 
 - matches file names to states, so `cat sleeping.png` becomes `sleep`
 - joins numbered pictures, such as `walk1.png` and `walk2.png`, into one animation
+- keeps other pictures of the same state as acts, see below. For a state that you name yourself it adds none
 - takes away a plain background
 - makes very large pictures smaller
 
@@ -63,6 +64,24 @@ The state is the file name. The last column is shown while there is no picture f
 
 `think`, `question`, `error` and `sleep` also get a small mark above his head while they have no picture. A picture for `edge-left` also serves the right edge, mirrored, and the other way round. Draw it so that the side at the edge touches the border of the picture.
 
+## Acts: more than one picture for a state
+
+An act is another way to show a state. Its file name is the state, a point, and a word of your own:
+
+```
+work.png            he works
+work.piano.png      he works, but at a piano
+work.spaghetti.png
+```
+
+He picks one at random when a state begins, shows all of them before he starts again, and changes when a state lasts long. When nothing happens he stays in `idle` most of the time and does an act of `idle` now and then. `doze`, `peek` and the four edges have no acts.
+
+The word has letters, numbers, `-` and `_`. When you import, name an act the same way: `work.piano=IMG_3.png`. His lines are in `model.json`. An act without lines of its own says those of its state:
+
+```json
+{ "says": { "work": ["Type, type, type."], "work.piano": ["This one is in C sharp.", "Moonlight Refactoring."] } }
+```
+
 ## The pictures
 
 - **Kinds:** svg, png, webp, gif, apng, avif and jpg. Animated gif, webp, apng and svg play by themselves.
@@ -83,7 +102,8 @@ Every setting is optional.
 | `head` | The share of his height that is head, for petting | `0.45` |
 | `moves` | `false` stops the movement that the app adds | `true` |
 | `pixelated` | `true` keeps pixel art sharp | `false` |
-| `pictures` | More about single pictures, by state | |
+| `pictures` | More about single pictures, by state or act | |
+| `says` | Lines that he says in a state or an act: `{ "work.piano": ["..."] }` | |
 | `id` | The identity of the app on a computer. Keep it once you share the app | `io.github.desk-pet.<folder>` |
 
 In `pictures`, a state is a file name, or `{ "file", "frames", "fps", "size", "moves" }`. `frames` is for a strip of pictures side by side. One file can serve several states:
@@ -117,7 +137,7 @@ Nudaeng has no pictures. His parts are drawn by code, so his arms, ears and eyes
 { "title": "Cocoa", "from": "nudaeng", "parts": { "fur": "cocoa", "ears": "pointed" } }
 ```
 
-`nudaeng/model.mjs` lists the 44 parts, and `nudaeng/parts.mjs` draws their variants. A name that does not exist stops the start and lists the ones that do.
+`nudaeng/model.mjs` lists the parts, and `nudaeng/parts.mjs` and `nudaeng/props.mjs` draw their variants. `nudaeng/acts.mjs` has his acts and costumes. A name that does not exist stops the start and lists the ones that do.
 
 For a completely different body, name your own file in `model.json`, `"code": "model.mjs"`. It exports `make(settings)`, which returns:
 
@@ -128,7 +148,18 @@ For a completely different body, name your own file in `model.json`, `"code": "m
 | `seconds(state)` | How long the loop of a state is |
 | `body` | Points in the drawing: `neck`, `feet`, `middle`, `tall`, `face`, `mouth`, and `touch` with the boxes for head and body |
 | `edges` | For each edge: `line`, where the edge lies in the drawing, and `mouth(out)`, where his speech bubble points |
-| `shadow` | For `standing` and any state: `[x, radius]`, or `null` for none |
-| `speed`, `crown`, `above`, `eating`, `swats` | Walking speed, the middle of his head, extra room for the bubble by state, seconds to eat, and whether he swings at the pointer in `error` |
+| `shadow` | For `standing` and any state or act: `[x, radius]`, or `null` for none |
+| `speed`, `crown`, `above`, `eating`, `swats` | Walking speed, the middle of his head, extra room for the bubble by state or act (`up` or `[across, up]`), seconds to eat, and whether he swings at the pointer in `error` |
+
+These keys are optional:
+
+| Key | Meaning |
+| --- | --- |
+| `acts` | For each state, the ways to show it with his lines: `{ work: { work: [], 'work.piano': ['...'] } }`. `draw` gets the name of the act |
+| `looks` | The same for what he wears at an edge, by what Claude does. `draw` gets the name in `hand.wear` |
+| `high` | The names in `looks` that have no room at the top edge |
+| `posters` | The best moment of an act for the board, in seconds |
+
+`hand.flip` says that he looks to the left. Words in a drawing need it, or they are mirrored.
 
 All numbers use the same units: he is about 480 tall and his feet are at y = 531. `../pictures.mjs` is the shortest example.

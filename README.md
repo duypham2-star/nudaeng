@@ -4,6 +4,10 @@ A small dog that lives on your desktop, on macOS and Windows. He shows what your
 
 ![All his states](out/nudaeng/board.png)
 
+He does not do the same thing every time. Most states have more ways to show them, called acts, each with its own lines. He picks one at random when a state begins, and another one when it lasts long. At an edge of the screen he puts on a costume instead.
+
+![His acts and costumes](out/nudaeng/acts.png)
+
 This is an unofficial fan project. The character Nudaeng (누댕이) belongs to namjag, who has no part in this repository. Please do not reuse or sell the drawings of him.
 
 ## Get Nudaeng
@@ -15,7 +19,7 @@ Download the newest version from [Releases](../../releases/latest):
 | macOS 12 or later | `.dmg` | The app is not signed by Apple. Try to open it once, then go to System Settings > Privacy & Security and click **Open Anyway** |
 | Windows 10 or 11 | `-setup.exe` | The app is not signed by Microsoft. Click **More info**, then **Run anyway** |
 
-Right-click him, or click his face in the menu bar or the taskbar corner, for his size, the edges, every state, and **Quit**. He does not start by himself when you log in.
+Right-click him, or click his face in the menu bar or the taskbar corner, for his size, the edges, every state, and **Quit**. Choose a state again to see another act. He does not start by himself when you log in.
 
 ## How he knows what Claude does
 
@@ -48,7 +52,7 @@ The menu adds one entry under `hooks.PermissionRequest` in the `settings.json` o
 
 ## Make your own pet
 
-You need pictures, not code. One picture is enough, and up to 28 states can have their own.
+You need pictures, not code. One picture is enough. Up to 28 states can have their own, and a state with several pictures shows one of them at random.
 
 1. Fork or download this project, and run `npm install`. You need [Node](https://nodejs.org) 22, and [Rust](https://rustup.rs) for the desktop app. macOS also needs the Xcode command line tools, and Windows the Visual Studio C++ build tools.
 2. Put your pictures in a folder.
@@ -75,11 +79,11 @@ The app takes his name and his face as its icon. [models/README.md](models/READM
 | --- | --- |
 | `npm run new -- <Name> <folder>` | Makes a model from pictures and chooses it |
 | `npm start` | Puts the chosen model on your desktop. He stays when you close the terminal |
-| `npm run page` | Makes a page to play with him in a browser, and the board. No Rust needed |
+| `npm run page` | Makes a page to play with him in a browser, and the boards. No Rust needed |
 | `npm run build` | Makes the app and the installer |
 | `npm run dev` | Runs him while you work on the code. He stops with the command |
 | `npm test` | Tests the behavior, every model, and what he makes of Claude's sessions |
-| `npm run pictures` | Draws every state as a GIF. Needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg` |
+| `npm run pictures` | Draws every state and act as a GIF. Needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg` |
 
 Add `-- --model=oat` to use another model for once. To change it for good, change the name in `pet.json`.
 
@@ -91,7 +95,7 @@ Add `-- --model=oat` to use another model for once. To change it for good, chang
 | `models/` | The models, one folder each |
 | `states.mjs` | The states with their names, and what stands in for a missing picture |
 | `pictures.mjs` | Makes a moving pet from pictures |
-| `play.mjs` | Behavior: walking, dragging, petting, edges, reactions. The same for every model |
+| `play.mjs` | Behavior: which act he does, walking, dragging, petting, edges, reactions. The same for every model |
 | `claude.mjs` | Turns Claude's sessions into a state and a line to say |
 | `draw.mjs` | Tools for time, bending paths and outlines, for models drawn by code |
 | `app/host.mjs`, `app/index.html` | The page inside the app: pointer, speech bubble, menu, and the hunt for your answers |

@@ -12,6 +12,7 @@ When someone asks for a new pet, model or character and gives pictures, follow t
 
    - Names that already speak for themselves, such as `walking.png`, are matched without `state=file`.
    - Frames of one movement: `walk=w1.png,w2.png,w3.png`. A strip with 6 frames side by side: `walk=strip.png@6`.
+   - More pictures of one state, not frames of one movement: give each a word, `work=<file> work.piano=<file>`. He shows one of them at random. His lines for it go in `says` in `model.json`, see "Acts" in [models/README.md](models/README.md).
    - Take a state only when a picture really shows it. A state without a picture uses the nearest one and still moves.
    - No name was given? Take one from the pictures or the folder.
 4. **Check him.** Open the board that the command names, `out/<name>/board.png`. He must stand upright on the same line in every cell, at about the same size, without a background. Correct what is wrong in `models/<name>/model.json`, for example `"walks": "left"` when his walking pictures look to the left, or a `size` for one picture. To take other pictures, delete `models/<name>` and import again. After a change, `npm run page` draws the board again.

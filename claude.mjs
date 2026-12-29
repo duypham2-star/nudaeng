@@ -15,7 +15,7 @@ export function watcher() {
   let before = null, finished = -1e9, wondered = -1e9, failed = -1e9, limited = -1e9, shown = 'idle', shownAt = -1e9;
   /** Sessions that just finished. */
   const ended = new Map();
-  /** Returns { state, must, news, line }: `must` stays until you have answered, `news` is said at once, `line` is about ordinary work. */
+  /** Returns { state, must, news, line }: `must` stays until you have answered, `news` is said at once, `line` is about ordinary work. News is [text, seconds, seconds when he has a joke to tell]. */
   return function read(found, now) {
     // Sessions that another program starts have no promptedAt: count from when they were first seen at work.
     const sessions = found.map((s) => { if (s.promptedAt) return s; const old = before?.get(s.id); return { ...s, promptedAt: old && (old.status !== 'idle' || s.status === 'idle') ? old.promptedAt : s.status === 'idle' ? 0 : now }; });
@@ -27,7 +27,7 @@ export function watcher() {
       if (s.status !== 'idle' || !old || old.status === 'idle' || s.stoppedAt > s.promptedAt) continue;
       if (s.failedAt > s.promptedAt) {
         if (s.failure === 'rate_limit') { limited = now; news.push(['Out of cookies. The limit is used up.', 15]); } else { failed = now; news.push([`${s.name} stopped with an error`, 15]); }
-      } else { finished = now; news.push([`${s.name} is done${minutes > 1 ? `, after ${minutes} minutes` : '!'}`, 8]); ended.set(s.id, now); }
+      } else { finished = now; news.push([`${s.name} is done${minutes > 1 ? `, after ${minutes} minutes` : '!'}`, 8, 4]); ended.set(s.id, now); }
     }
     // The end of the answer can reach the file a moment later than the news that Claude is done.
     for (const [id, at] of ended) {

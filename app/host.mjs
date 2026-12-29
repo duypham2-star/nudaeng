@@ -73,7 +73,7 @@ listen('claude', ({ payload }) => {
   const now = Date.now(), { state, must, news, line } = read(payload, now);
   elsewhere(payload); seek();
   if (!follows) return;
-  pet.work(state); pet.must(chasing ? '' : must);
+  pet.must(chasing ? '' : must); pet.work(state);
   if (chasing) return;
   if (news.length) { pet.talk(...news.at(-1)); spoke = now; return; }
   if (now - spoke < (state === topic ? 90000 : 25000)) return;

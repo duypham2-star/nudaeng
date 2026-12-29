@@ -44,6 +44,23 @@ test('walks and reads by himself when nothing happens', () => {
 });
 test('falls asleep when you are away, and wakes up', () => { pet.play('idle'); send('pointermove', [10, 10]); run(260); assert.equal(pet.now(), 'sleep'); send('pointermove', [500, 500]); run(2); assert.notEqual(pet.now(), 'sleep'); });
 
+// ---- The acts ----
+const skip = Object.keys(it.acts.work).length < 2 && 'this model has no acts', looks = (state) => { pet.play(state); run(0.2); return pet.shows(); };
+test('does every act of a state before he repeats one', { skip }, () => { for (const state of ['work', 'done', 'sleep']) { const all = Object.keys(it.acts[state]), seen = all.map(() => looks(state)); assert.deepEqual([...new Set(seen)].sort(), all.sort()); const again = all.map(() => looks(state)); assert.notEqual(again[0], seen.at(-1)); assert.deepEqual([...again].sort(), all, 'the second round has all of them too'); assert.equal(pet.now(), state); } });
+test('does another act when a state takes long, and says its line', { skip }, () => { pet.play('idle'); run(100); const first = looks('work'), heard = new Set(), seen = new Set(); for (let i = 0; i < 200; i++) { run(1); heard.add(pet.says()); seen.add(pet.shows()); } assert.equal(pet.now(), 'work'); assert.ok(seen.size > 2 && seen.has(first), [...seen].join()); assert.ok(Object.values(it.acts.work).flat().some((line) => heard.has(line)), [...heard].join()); });
+test('does something funny now and then when nothing happens, and stops when he walks', { skip }, () => {
+  send('pointermove', [10, 10]); pet.play('idle'); run(1); assert.equal(pet.shows(), 'idle'); chance.push(0, 0.7); run(1); const act = pet.shows(); assert.match(act, /^idle\../); run(14); assert.equal(pet.shows(), 'idle');
+  chance.push(0, 0.7); run(1); assert.match(pet.shows(), /^idle\../); pet.call(400); run(0.5); assert.match(pet.shows(), /^walk/); run(12); assert.equal(pet.shows(), 'idle');
+});
+test('wears something for the work at an edge', { skip }, () => { drag([4, 500]); for (const state of ['work', 'done', 'long-work']) { pet.work(state); run(0.2); assert.ok(pet.shows() in it.looks[state], pet.shows()); assert.equal(pet.now(), 'edge left'); } drag([800, 6]); pet.work('many-helpers'); run(0.2); assert.equal(pet.shows(), null, 'no room for a crown'); pet.work('idle'); });
+test('the news comes before the joke', { skip }, () => { pet.play('idle'); run(100); pet.work('work'); pet.play('idle'); run(30); let act; do { act = looks('done'); } while (act === 'done'); pet.talk('shop is done!', 8, 4); run(3); assert.equal(pet.says(), 'shop is done!'); run(2); assert.ok(it.acts.done[act].includes(pet.says()), pet.says()); pet.work('idle'); pet.play('idle'); });
+test('a question comes before the joke, also at an edge, and the same costume makes no new joke', { skip }, () => {
+  for (const place of [[900, 400], [4, 500]]) { drag(place); pet.work('idle'); run(100); pet.must('shop needs your answer'); pet.work('question'); run(0.5); for (let i = 0; i < 6; i++) { assert.equal(pet.says(), 'shop needs your answer'); run(0.5); } }
+  const lines = Object.values(it.looks.question).flat(); let before, times = 0; for (let i = 0; i < 1200; i++) { run(0.5); const now = pet.says(); if (now !== before && lines.includes(now)) times++; before = now; } assert.equal(times, 1); pet.must(''); pet.work('idle');
+});
+test('news that is not about the end of the work is not cut short', { skip }, () => { drag([900, 400]); run(100); let act; do { act = looks('done'); } while (act === 'done'); pet.talk('Out of cookies.', 15); run(14); assert.equal(pet.says(), 'Out of cookies.'); pet.play('idle'); });
+test('goes to an edge by himself in the costume for the work of now', { skip }, () => { drag([4, 500]); pet.work('done'); run(1); assert.match(pet.shows(), /^done\./); drag([900, 400]); pet.work('idle'); pet.play('peek'); run(16); assert.match(pet.now(), /^edge/); assert.match(pet.shows(), /^idle\./); pet.play('idle'); });
+
 // ---- The hunt ----
 /** Does one part of a hunt, and returns if he got to its end. */
 async function trip(seconds, ...what) { let ok; pet.trip(...what).then((v) => { ok = v; }); for (let i = 0; i < seconds * 30 && ok === undefined; i++) { run(1 / 30); await null; } return ok; }

@@ -23,7 +23,7 @@ test('a question comes first and stays', () => {
   assert.equal(after([1, session({ status: 'waiting', waitingFor: 'dialog open' })]).state, 'idle');
 });
 test('finished', () => {
-  const it = after([10, busy()], [6 * 60, session()]); assert.equal(it.state, 'done'); assert.deepEqual(it.news, [['shop is done, after 6 minutes', 8]]);
+  const it = after([10, busy()], [6 * 60, session()]); assert.equal(it.state, 'done'); assert.deepEqual(it.news, [['shop is done, after 6 minutes', 8, 4]]);
   assert.equal(after([10, busy()], [20, session()], [40, session()]).state, 'idle');
 });
 test('you stopped it', () => assert.deepEqual(after([10, busy()], [20, session({ stoppedAt: START + 19000 })]).news, []));
@@ -42,7 +42,7 @@ test('a session without the time of its prompt counts from when it was first see
   assert.equal(after([0, busy(none)]).state, 'think');
   assert.equal(after([0, busy(none)], [12 * 60, busy({ ...none, ...used('Bash', 12 * 60 - 1) })]).line, 'This takes a while. 12 minutes so far.');
   assert.deepEqual(after([0, session(none)], [10, busy(none)]).news, [['On it!', 2.5]]); assert.deepEqual(after([0, session(none)], [10, busy(none)], [11, busy(none)]).news, []);
-  assert.deepEqual(after([0, busy(none)], [6 * 60, session(none)]).news, [['shop is done, after 6 minutes', 8]]);
+  assert.deepEqual(after([0, busy(none)], [6 * 60, session(none)]).news, [['shop is done, after 6 minutes', 8, 4]]);
   assert.equal(after([0, busy(none)], [20, session({ ...none, failedAt: START + 19000, failure: 'server_error' })]).state, 'error');
 });
 test('a question in plain text at the end of an answer', () => {

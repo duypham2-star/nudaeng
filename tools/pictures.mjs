@@ -1,15 +1,15 @@
-// npm run pictures: draws every state of the chosen model as a looping GIF with a clear background, and all of them on one board, board.gif and board.png. The results go to out/<model>/.
+// npm run pictures: draws every state and act of the chosen model as a looping GIF with a clear background, and all of them on two boards, board and acts, as GIF and PNG. The results go to out/<model>/.
 import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { EDGES, GROUPS } from '../states.mjs';
-import { VIEW, board, still, svg } from './board.mjs';
+import { VIEW, acts, states, stills, svg } from './board.mjs';
 import { ROOT, chosen, model } from './load.mjs';
 
 const run = promisify(execFile), FPS = 25, AT_ONCE = 8, MARGIN = 6;
-const name = chosen(process.argv), it = await model(name), out = join(ROOT, 'out', name), tmp = mkdtempSync(join(tmpdir(), 'desk-pet-')), names = Object.values(GROUPS).flat();
+const name = chosen(process.argv), it = await model(name), out = join(ROOT, 'out', name), tmp = mkdtempSync(join(tmpdir(), 'desk-pet-')), names = Object.values(GROUPS).flat().flatMap((state) => [state, ...Object.keys(it.acts?.[state] ?? {}).filter((name) => name !== state)]);
 const [left, top, SIZE] = VIEW.split(' ').map(Number), EDGE = { edge: true };
 mkdirSync(out, { recursive: true });
 
@@ -35,9 +35,9 @@ const gif = (name, crop, fps) => run('ffmpeg', ['-v', 'error', '-y', ...input(na
 
 try {
   await render(names.map((state) => ({ name: state, seconds: it.seconds(state), width: SIZE, draw: (t) => svg(it, state, t, EDGE) })));
-  const boxes = await Promise.all(names.map((state) => bounds(state))), all = board(it);
-  await render([all, ...EDGES.map((side) => ({ name: `edge-${side}`, seconds: 4.8, width: SIZE, draw: (t) => svg(it, `edge-${side}`, t, { ...EDGE, wall: false }) }))]);
-  await each([...names.keys()], (i) => gif(names[i], boxes[i])); await gif(all.name, null, all.fps); await still(it, join(out, 'board.png'));
+  const boxes = await Promise.all(names.map((state) => bounds(state))), boards = [states(it), acts(it)].filter(Boolean);
+  await render([...boards, ...EDGES.map((side) => ({ name: `edge-${side}`, seconds: 4.8, width: SIZE, draw: (t) => svg(it, `edge-${side}`, t, { ...EDGE, wall: false }) }))]);
+  await each([...names.keys()], (i) => gif(names[i], boxes[i])); for (const all of boards) await gif(all.name, null, all.fps); await stills(it, out);
   await each(EDGES, async (side) => gif(`edge-${side}`, await bounds(`edge-${side}`, side)));
-  console.log(`Done: ${names.length + EDGES.length} GIFs, board.gif and board.png in ${out}`);
+  console.log(`Done: ${names.length + EDGES.length} GIFs and the boards in ${out}`);
 } finally { rmSync(tmp, { recursive: true }); }

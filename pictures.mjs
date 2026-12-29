@@ -1,7 +1,7 @@
 // Makes a model from pictures alone. One picture is enough: he breathes, walks and jumps by moving the whole picture, and a mark shows what a missing picture would have shown.
 // All numbers are in the same units as a model drawn by code: he is 480 units tall, stands at y = 531 and turns around x = 190.
 import { TAU, clamp, keys, n, smooth, wave } from './draw.mjs';
-import { STATES } from './states.mjs';
+import { STATES, stateOf } from './states.mjs';
 
 const TALL = 480, FEET = 531, MIDDLE = 190, MIDDLE_ON_EDGE = 200;
 
@@ -40,16 +40,19 @@ function image({ href, width, height, frames = 1, fps = 10, pixelated }) {
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="hidden">${frames > 1 ? `${whole}<animateTransform attributeName="transform" type="translate" calcMode="discrete" values="${steps}" dur="${n(frames / fps)}s" repeatCount="indefinite"/>` : whole}</image></svg>`;
 }
 
-/** `pictures` has, for every alias, { href, width, height, box, frames, fps, size, moves }. tools/load.mjs reads them from the folder. `box` is the part that is not clear: left, top, right, bottom. */
-export function make({ title, pictures, size = 1, head = 0.45, walks = 'right', moves = true, pixelated = false }) {
+/** `pictures` has, for every state and act, { href, width, height, box, frames, fps, size, moves }. tools/load.mjs reads them from the folder. `box` is the part that is not clear: left, top, right, bottom. */
+export function make({ title, pictures, says = {}, size = 1, head = 0.45, walks = 'right', moves = true, pixelated = false }) {
   const { idle } = pictures, tall = TALL * size, unit = tall / (idle.box[3] - idle.box[1]), wide = unit * (idle.box[2] - idle.box[0]);
-  const shown = (name) => { let at = name; while (!pictures[at] && at) at = STATES[at]?.instead; return at ?? 'idle'; };
+  const shown = (name) => { let at = pictures[name] ? name : stateOf(name); while (!pictures[at] && at) at = STATES[at]?.instead; return at ?? 'idle'; };
   /** Pictures on a canvas of the same size keep their place on it. Any other picture stands on its own lowest point. */
   const place = (p) => { const scale = unit * (p.size ?? 1), [left, , right, bottom] = p.width === idle.width && p.height === idle.height ? idle.box : p.box; return { scale, x: MIDDLE - scale * (left + right) / 2, y: FEET - scale * bottom }; };
   const put = (p, flip = false, { scale, x, y } = place(p)) => `<g transform="${flip ? `translate(${2 * MIDDLE} 0) scale(-1 1) ` : ''}translate(${n(x)} ${n(y)}) scale(${scale.toFixed(5)})">${image({ pixelated, ...p })}</g>`;
   const balloon = (text) => { const x = MIDDLE + 0.36 * wide, y = FEET - tall - 6; return `<circle cx="${n(x)}" cy="${n(y)}" r="38" fill="#fff" stroke="#120d08" stroke-width="6"/><text x="${n(x)}" y="${n(y + 18)}" font-family="ui-rounded, system-ui, sans-serif" font-weight="700" font-size="52" text-anchor="middle" fill="#120d08">${text}</text>`; };
   const move = (x, y, turn, across, along) => `translate(${n(x)} ${n(y)}) rotate(${n(turn)}) scale(${across.toFixed(4)} ${along.toFixed(4)}) translate(${-MIDDLE} ${-FEET})`;
-  const ready = Object.fromEntries(Object.entries(pictures).map(([name, p]) => [name, put(p, walks === 'left' && ['walk', 'carry'].includes(name))]));
+  const ready = Object.fromEntries(Object.entries(pictures).map(([name, p]) => [name, put(p, walks === 'left' && ['walk', 'carry'].includes(stateOf(name)))]));
+  /** The pictures of every state that has its own, with what he says for each. */
+  const acts = {}; for (const name of Object.keys(pictures)) (acts[stateOf(name)] ??= {})[name] = says[name] ?? says[stateOf(name)] ?? [];
+  for (const name of Object.keys(says)) acts[name.split('.')[0]] ??= { [name]: says[name] };
 
   /** His own picture for an edge touches the edge. Without one he leans in from the side, hangs upside down from the top, and looks up from the bottom. */
   function onEdge(side, t, hand) {
@@ -70,7 +73,7 @@ export function make({ title, pictures, size = 1, head = 0.45, walks = 'right', 
   const ownEdge = (side) => pictures[`edge-${side}`] ?? pictures[`edge-${{ left: 'right', right: 'left' }[side]}`], across = (side, out) => (ownEdge(side) ? unit * (ownEdge(side).size ?? 1) * (ownEdge(side).box[2] - ownEdge(side).box[0]) : share.side(out) * wide), high = (side) => unit * (ownEdge(side).size ?? 1) * (ownEdge(side).box[3] - ownEdge(side).box[1]);
 
   return {
-    title, speed: 166, crown: MIDDLE, above: { done: 70 }, swats: false, eating: 2.4, seconds: () => 4.8,
+    title, acts, speed: 166, crown: MIDDLE, above: Object.fromEntries(['done', ...Object.keys(acts.done ?? {})].map((name) => [name, 70])), swats: false, eating: 2.4, seconds: () => 4.8,
     shadow: { standing: [MIDDLE, 0.36 * wide] },
     body: { neck: [MIDDLE, FEET - 0.86 * tall], feet: FEET, middle: MIDDLE, tall, face: [MIDDLE, FEET - 0.75 * tall], mouth: [MIDDLE, FEET - 0.62 * tall], touch: { standing: [[MIDDLE - wide / 2, MIDDLE + wide / 2, FEET - tall - 12, FEET - tall * (1 - head)], [MIDDLE - wide / 2, MIDDLE + wide / 2, FEET - tall * (1 - head), FEET]] } },
     edges: {
@@ -80,8 +83,8 @@ export function make({ title, pictures, size = 1, head = 0.45, walks = 'right', 
     draw(name, t, hand = {}) {
       if (name.startsWith('edge-')) return onEdge(name.slice(5), t, hand);
       // He wakes up at the end of falling asleep, so his eyes are open again.
-      const from = name === 'doze' && t > 3.8 ? 'idle' : shown(name), still = moves && (pictures[from].moves ?? true), { turn = 0, up = 0, side = 0, stretch = 0 } = still ? MOVES[name](t) : {};
-      const spin = hand.woozy === undefined ? 0 : 12 * Math.sin(TAU * hand.woozy), long = stretch + (hand.stretch ?? 0), mark = from !== name && STATES[name].mark;
+      const from = name === 'doze' && t > 3.8 ? 'idle' : shown(name), still = moves && (pictures[from].moves ?? true), { turn = 0, up = 0, side = 0, stretch = 0 } = still ? MOVES[stateOf(name)](t) : {};
+      const spin = hand.woozy === undefined ? 0 : 12 * Math.sin(TAU * hand.woozy), long = stretch + (hand.stretch ?? 0), mark = from !== name && STATES[stateOf(name)].mark;
       return { move: move(MIDDLE + side, FEET - up, turn + spin + 0.5 * (hand.tilt ?? 0) + 0.3 * (hand.lean ?? 0), 1 - 0.6 * long + (hand.belly ?? 0) * 0.4, 1 + long), picture: ready[from] + (mark ? balloon(mark) : '') };
     },
   };

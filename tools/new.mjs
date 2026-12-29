@@ -2,15 +2,16 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import sharp from 'sharp';
-import { STATES } from '../states.mjs';
-import { still } from './board.mjs';
-import { MODELS, ROOT, isPicture, load, measure, model, plain } from './load.mjs';
+import { STATES, canAct, stateOf } from '../states.mjs';
+import { stills } from './board.mjs';
+import { MODELS, ROOT, isName, isPicture, load, measure, model, plain } from './load.mjs';
 
 const HELP = `Use: npm run new -- <Name> <folder with pictures> [state=picture ...]
   npm run new -- Miso ~/Downloads/miso
   npm run new -- Miso ~/Downloads/miso idle=IMG_1.png sleep=IMG_4.png walk=w1.png,w2.png,w3.png search=strip.png@6
 Several pictures with commas become one animation. @6 says that the picture is a strip of 6 frames.
-The states are: ${Object.keys(STATES).join(', ')}.`;
+The states are: ${Object.keys(STATES).join(', ')}.
+More than one picture for a state: work=IMG_2.png work.piano=IMG_3.png. He shows one of them at random.`;
 /** Pictures are made smaller when they are larger than this. He is about 230 pixels tall on a sharp screen at the largest size. */
 const LARGEST = 1024, WIDEST_STRIP = 8192, PIXEL_ART = 128;
 
@@ -36,8 +37,9 @@ export function sort(files, said = {}) {
     const state = guess(file); if (!state || taken.has(file)) continue;
     const part = frame(file), key = part ? part.series : file; series.set(key, [...(series.get(key) ?? []), { file, number: part?.number ?? 0, state }]);
   }
-  // The shortest name is the plainest: "walk" before "walk with hat".
-  for (const [, list] of [...series].sort(([a], [b]) => a.length - b.length)) { const { state } = list[0]; if (!chosen[state]) { chosen[state] = { files: list.sort((a, b) => a.number - b.number).map(({ file }) => file) }; for (const { file } of list) taken.add(file); } }
+  // The shortest name is the plainest: "walk" before "walk with hat". The others are acts of the same state, so he shows one of them at random. For a state that you named yourself, nothing is added.
+  const act = (state, file) => { const word = words(plain(file)).filter((one) => one !== state).join('-').slice(0, 40).replace(/-$/, '') || 'more'; let name = `${state}.${word}`; for (let i = 2; chosen[name]; i++) name = `${state}.${word}-${i}`; return name; };
+  for (const [, list] of [...series].sort(([a], [b]) => a.length - b.length)) { const { state } = list[0], name = !chosen[state] ? state : canAct(state) && !said[state] ? act(state, list[0].file) : null; if (!name) continue; chosen[name] = { files: list.sort((a, b) => a.number - b.number).map(({ file }) => file) }; for (const { file } of list) taken.add(file); }
   const left = files.filter((file) => !taken.has(file));
   if (!chosen.idle && files.length === 1) { chosen.idle = { files }; delete chosen[guess(files[0])]; left.length = 0; }
   return { chosen, left };
@@ -80,8 +82,8 @@ export async function create(title, source, said = [], { models = MODELS, choose
   if (!existsSync(folder)) throw new Error(`There is no ${folder}.`);
   const root = statSync(folder).isDirectory() ? folder : dirname(folder), files = root === folder ? pile(root) : [basename(folder)]; if (!files.length) throw new Error(`${folder} has no pictures. These files work: svg, png, webp, gif, apng, jpg, avif.`);
   const spoken = Object.fromEntries(said.map((pair) => {
-    const [, state, list, frames] = pair.match(/^([\w-]+)=(.+?)(?:@(\d+))?$/) ?? []; if (!state) throw new Error(`I do not understand "${pair}".\n${HELP}`);
-    if (!(state in STATES)) throw new Error(`There is no state "${state}". The states are: ${Object.keys(STATES).join(', ')}.`);
+    const [, state, list, frames] = pair.match(/^([\w.-]+)=(.+?)(?:@(\d+))?$/) ?? []; if (!state) throw new Error(`I do not understand "${pair}".\n${HELP}`);
+    if (!isName(state)) throw new Error(`There is no state "${state}". The states are: ${Object.keys(STATES).join(', ')}.`);
     return [state, { frames: frames && +frames, files: list.split(',').map((file) => { const path = isAbsolute(file) ? relative(root, file) : files.find((one) => one === join(file)) ?? files.find((one) => basename(one) === file); if (!path || !existsSync(join(root, path))) throw new Error(`There is no picture "${file}". The pictures are: ${files.join(', ')}.`); return path; }) }];
   }));
   const { chosen, left } = sort(files, spoken); if (!chosen.idle) throw new Error(`I cannot tell which picture shows him doing nothing. Say it: npm run new -- ${title} ${source} idle=${files[0]}\nThe pictures are: ${files.join(', ')}.`);
@@ -101,9 +103,10 @@ if (process.argv[1] && resolve(process.argv[1]) === join(ROOT, 'tools/new.mjs'))
   try {
     if (!title || !source) throw new Error(HELP);
     const { name, chosen, left, notes } = await create(title, source, said), board = join(ROOT, 'out', name, 'board.png'); await load(name);
-    mkdirSync(dirname(board), { recursive: true }); await still(await model(name), board);
+    mkdirSync(dirname(board), { recursive: true }); await stills(await model(name), dirname(board));
     console.log(`\n${title} is ready in models/${name}, and pet.json chooses it.\n`);
     for (const [state, { title: what }] of Object.entries(STATES)) { let from = state; while (!chosen[from] && from) from = STATES[from].instead; console.log(`  ${state.padEnd(14)} ${what.padEnd(24)} ${chosen[state] ? chosen[state].files.join(', ') : `(no picture, uses ${from ?? (/left|right/.test(state) ? 'idle, leaning in' : 'idle')})`}`); }
+    for (const name of Object.keys(chosen).filter((one) => !(one in STATES))) console.log(`  ${name.padEnd(39)} ${chosen[name].files.join(', ')}  (another way to show "${STATES[stateOf(name)].title}")`);
     if (left.length) console.log(`\nNot used: ${left.join(', ')}\nTo use one, delete models/${name} and add for example  search=${left[0]}`);
     for (const note of notes) console.log(`Note: ${note}`);
     console.log(`\nLook at him: ${board}\nTry him in a browser: npm run page\nStart him on your desktop: npm start`);

@@ -2,6 +2,7 @@
 // To add a variant: copy one that exists, give it a new name, change it, and pick the name. It must take and return the same things.
 // Everything is drawn in the same 554 x 554 coordinates: the top of his head is near y = 80 and his feet are at y = 531.
 import { TAU, W, at, bent, box, clamp, cookie, curve, dot, fill, flop, line, map, mark, n, part, path, poly, show, smooth, spot, tube } from '../../draw.mjs';
+import { PROPS } from './props.mjs';
 
 /** One step takes STEP seconds for both feet. A foot on the ground moves back at the speed he walks, so it never slides. */
 export const STEP = 0.6, STRIDE = 25, SPEED = 4 * STRIDE / STEP;
@@ -103,7 +104,7 @@ export const PARTS = {
       limb,
     },
   },
-  /** The feet while he stands, step(hip, phase) while he walks, hang(hip, swing) while he hangs. */
+  /** The feet while he stands, step(hip, phase) while he walks, hang(hip, swing) while he hangs, folded(swing) while he stands on the other one. */
   legs: {
     short: {
       left: [[135, 502], [144, 510], [150, 525], [160, 531], [171, 527], [177, 517], [177, 502], [165, 484]], right: [[194, 503], [195, 514], [207, 519], [225, 517], [236, 500]],
@@ -113,6 +114,7 @@ export const PARTS = {
         const d = `M${hip} 470L${n(x)} ${n(y)}L${n(x + 12)} ${n(y + toe)}`, s = (c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
         return s(part.ink, 40) + s(part.fur, 28);
       },
+      folded: (dx) => { const d = `M206 470L${n(268 + dx)} 488L${n(214 + dx * 1.6)} 508`, w = (c, k) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${k}" stroke-linecap="round" stroke-linejoin="round"/>`; return w(part.ink, 40) + w(part.fur, 28); },
       hang: (hip, dx) => { const d = `M${hip} 470L${n(hip + dx)} 513L${n(hip + dx + 12)} 516`, w = (c, k) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${k}" stroke-linecap="round" stroke-linejoin="round"/>`; return w(part.ink, 40) + w(part.fur, 28); },
     },
   },
@@ -214,6 +216,7 @@ export const PARTS = {
   dust: { grey: (x, y, r) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="#f3efe6" stroke="${part.ink}" stroke-width="4"/>` },
   thought: { cloud: () => box('M8 34Q22 14 54 20Q92 10 106 36Q126 60 104 82Q84 100 54 92Q18 100 4 78Q-10 54 8 34Z', '#fff', 5) + `<circle cx="94" cy="108" r="7" fill="#fff" stroke="${part.ink}" stroke-width="4.5"/>` },
   sweat: { drop: () => box('M0 -14Q12 4 0 9Q-12 4 0 -14Z', '#9fd3f2', 3.5) },
+  ...PROPS,
 };
 
 /** Puts on a model: for every alias the name of a variant. */

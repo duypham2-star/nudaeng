@@ -37,3 +37,7 @@ export const GROUPS = {
   'How it went': ['done', 'error', 'hungry', 'sleep'], 'Play with him': ['dizzy'],
 };
 export const EDGES = ['left', 'right', 'top', 'bottom'];
+/** An act is another way to show a state. Its name is the state, a dot and a word: `work.piano` is an act of `work`. */
+export const stateOf = (name) => name.split('.')[0];
+/** These states follow a fixed course, so they have no acts. */
+export const canAct = (state) => state in STATES && !['doze', 'peek'].includes(state) && !state.startsWith('edge-');

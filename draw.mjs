@@ -28,6 +28,8 @@ export const bent = (how, make) => { const old = bend; bend = how; const out = m
 /** Paths use only M, L, C, Q and Z with absolute numbers, so every point can be bent. */
 export const path = (d) => !bend ? d : d.replace(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g, (_, x, y) => map(+x, +y).map((v) => v.toFixed(2)).join(' '));
 export const line = (d, w = W) => `<path d="${path(d)}" fill="none" stroke="${part.ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+/** A line in any color, without an outline. */
+export const stroke = (d, c, w) => `<path d="${path(d)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 export const fill = (d, c = part.fur, extra = '') => `<path d="${path(d)}" fill="${c}" ${extra}/>`;
 export const box = (d, c, w = W) => fill(d, c) + line(d, w);
 export const n = (v) => v.toFixed(2);
@@ -60,7 +62,10 @@ export const mark = (d, w) => (touch.edge ? line(d, w + 6).replace(part.ink, '#f
 /** A loose black dot, with the same white border as `mark`. */
 export const spot = (x, y, rx, ry, turn = 0) => (touch.edge ? dot(x, y, rx + 3, ry + 3, '#fff', turn) : '') + dot(x, y, rx, ry, part.ink, turn);
 /** A colored rod with a black outline. */
-export const tube = (d, c, w) => line(d, w + W * 2) + `<path d="${path(d)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+export const tube = (d, c, w) => line(d, w + W * 2) + stroke(d, c, w);
+
+/** Words that stay readable when he is mirrored. */
+export const written = (x, y, size, words, turn = 0, color = part.ink) => `<text transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)})${touch.flip ? ' scale(-1 1)' : ''}" font-family="Helvetica, Arial, sans-serif" font-weight="900" font-size="${size}" text-anchor="middle" fill="${color}">${words}</text>`;
 
 // ---- What you give him ----
 const chip = (x, y, r) => dot(x, y, r, r * 0.9, '#5d3620');

@@ -18,6 +18,8 @@ const MOVES = {
   'long-work': (t) => ({ side: 2.5 * wave(t, 0.1) * keys(t, [[2.3, 0], [2.6, 1], [3.5, 1], [3.7, 0]]), stretch: keys(t, [[2.3, 0], [2.6, -0.03], [3.5, -0.03], [3.7, 0.02], [4.6, 0]]) }),
   'many-sessions': (t) => ({ stretch: 0.03 * wave(t, 0.8), turn: 2 * wave(t, 1.6) }),
   question: (t) => ({ ...breath(t), turn: 6 * wave(t, 0.8), up: 10 * Math.abs(wave(t, 1.6)) }),
+  stalk: (t) => { const ready = keys(t, [[0.75, 0], [0.95, 1], [1.5, 1], [1.6, 0]]); return { stretch: -0.13 - 0.07 * ready, turn: 10 + 3 * ready * wave(t, 0.16), up: 8 * (1 - ready) * Math.abs(wave(t, 0.8)), side: 5 * ready * wave(t, 0.16) }; },
+  pounce: (t) => { const fly = keys(t, [[0.2, 0], [0.36, 1], [0.84, 1], [0.98, 0]]), high = clamp((t - 0.3) / 0.6); return { stretch: 0.1 * fly - 0.14 * (1 - fly), turn: 8, up: 120 * high * (1 - high) }; },
   'one-helper': (t) => ({ stretch: 0.02 * wave(t, 0.6), turn: 6 * wave(t, 1.2) }),
   'many-helpers': (t) => ({ up: 12 * Math.abs(wave(t, 0.8)), turn: 5 * wave(t, 1.6) }),
   search: (t) => ({ turn: 9 + 3 * wave(t, 0.4), side: 10 * wave(t, 2.4) }),

@@ -46,6 +46,25 @@ function Find($name) {
   $m = $xs | Measure-Object -Minimum -Maximum -Average; $n = $ys | Measure-Object -Minimum -Maximum -Average
   [pscustomobject]@{ Left = $m.Minimum; Right = $m.Maximum; X = [int]$m.Average; Top = $n.Minimum; Bottom = $n.Maximum; Y = [int]$n.Average; Count = $xs.Count }
 }
+# The card is the only large white thing on the screen.
+function Card($name) {
+  $b = Shot $name; $xs = @(); $ys = @()
+  for ($y = 0; $y -lt $work.Bottom; $y += 3) { for ($x = 0; $x -lt $work.Right; $x += 3) { $c = $b.GetPixel($x, $y); if ($c.R -gt 250 -and $c.G -gt 250 -and $c.B -gt 250) { $xs += $x; $ys += $y } } }
+  $b.Dispose(); if ($xs.Count -lt 2000) { return $null }
+  $m = $xs | Measure-Object -Minimum -Maximum; $n = $ys | Measure-Object -Minimum -Maximum
+  [pscustomobject]@{ Left = $m.Minimum; Right = $m.Maximum; Top = $n.Minimum; Bottom = $n.Maximum }
+}
+# Asks the way Claude Code does: a copy of the app gets the question on its input, and its output is the answer.
+function Ask {
+  $how = [Diagnostics.ProcessStartInfo]::new($App, '--ask'); $how.RedirectStandardInput = $how.RedirectStandardOutput = $true; $how.UseShellExecute = $false
+  $copy = [Diagnostics.Process]::Start($how)
+  $copy.StandardInput.Write('{"session_id":"demo","cwd":"C:\\work\\demo-shop","hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Tea or coffee?","header":"Drink","multiSelect":false,"options":[{"label":"Tea","description":""},{"label":"Coffee","description":""}]}]}}'); $copy.StandardInput.Close(); $copy
+}
+function Answer($copy) { if (-not $copy.WaitForExit(5000)) { $copy.Kill(); return 'no answer' }; $text = $copy.StandardOutput.ReadToEnd(); if ($text) { ($text | ConvertFrom-Json).hookSpecificOutput.decision.updatedInput.answers.'Tea or coffee?' } else { 'nothing' } }
+# How long he needs depends on the machine, so this looks until the card is there.
+function Wait-Card($name) { for ($i = 0; $i -lt 12; $i++) { Start-Sleep 2; $e = Card $name; if ($e) { Start-Sleep 1; return $e } } }
+function Click($x, $y) { Point $x $y; Start-Sleep -Milliseconds 400; Down; Up }
+
 function Owner($x, $y) { $id = 0; [void][Win]::GetWindowThreadProcessId([Win]::GetAncestor([Win]::WindowFromPoint([System.Drawing.Point]::new($x, $y)), 2), [ref]$id); $id }
 function Point($x, $y) { [void][Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 25 }
 function Down { [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
@@ -74,7 +93,19 @@ try {
   $d = Find '4-top'; Check 'he hangs from the top edge' ($d -and $d.Top -le 12)
   Session 'busy' ''; Start-Sleep 3; [void](Shot '5-busy')
   Session 'waiting' 'permission prompt'; Start-Sleep 4; [void](Shot '6-needs-you')
-  Point $d.X $d.Y; Start-Sleep -Milliseconds 500; [Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; [void](Shot '7-menu')
+  Point 400 300; $copy = Ask; $e = Wait-Card '7-question'
+  Check 'he brings the question beside the pointer' ($e -and $e.Left -gt 400 -and $e.Left -lt 480)
+  if ($e) { Click ($e.Left + 150) ($e.Top + 73) }; $said = Answer $copy; Check "a click on Tea answers Claude: $said" ($said -eq 'Tea')
+  Check 'the window behind did not get that click' (@(Get-Content $log -ErrorAction Ignore).Count -eq $clicks)
+  Start-Sleep 5; Click 400 300; $front = [Win]::GetForegroundWindow(); $owner = 0; [void][Win]::GetWindowThreadProcessId($front, [ref]$owner); Check 'the window behind is in front' ($owner -eq $green.Id)
+  $copy = Ask; $e = Wait-Card '8-own-answer'
+  if ($e) { Click ($e.Left + 100) ($e.Bottom - 52); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('Green tea'); Start-Sleep 1; [void](Shot '9-typed'); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+  $said = Answer $copy; Check "an answer of your own arrives: $said" ($said -eq 'Green tea')
+  Start-Sleep 1; Check 'the window you worked in has the keyboard again' ([Win]::GetForegroundWindow() -eq $front)
+  Start-Sleep 5; Point 400 300; $copy = Ask; $e = Wait-Card '10-elsewhere'; Session 'busy' ''; $said = Answer $copy; Start-Sleep 1
+  Check "he takes the card away when you answer in Claude Code: $said" ($e -and $said -eq 'nothing' -and -not (Card '11-gone'))
+  Session 'waiting' 'permission prompt'; Start-Sleep 6; $d = Find '12-back'
+  Point $d.X $d.Y; Start-Sleep -Milliseconds 500; [Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; [void](Shot '13-menu')
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Start-Sleep 1
   Check 'he is still running' (-not $pet.HasExited)
   $all = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $pet.Id -or ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -match [regex]::Escape($Id)) }

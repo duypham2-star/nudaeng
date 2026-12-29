@@ -32,6 +32,9 @@ struct Seen {
     failed_at: i64,
     failure: String,
     stopped_at: i64,
+    /// The end of the last answer, when Claude waits for you after it.
+    said: String,
+    said_at: i64,
 }
 
 #[derive(Default)]
@@ -41,12 +44,14 @@ pub struct Claude { folder: PathBuf, transcripts: HashMap<String, Transcript> }
 
 /// A transcript can be very long. Only this much of its end counts.
 const TAIL: u64 = 256 * 1024;
+/// So many letters from the end of an answer are enough to find a question in it.
+const SAID: usize = 700;
+
+/// Where Claude Code keeps its files.
+pub fn folder(home: PathBuf) -> PathBuf { std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| home.join(".claude")) }
 
 impl Claude {
-    pub fn new(home: PathBuf) -> Self {
-        let folder = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| home.join(".claude"));
-        Self { folder, transcripts: HashMap::new() }
-    }
+    pub fn new(folder: PathBuf) -> Self { Self { folder, transcripts: HashMap::new() } }
 
     pub fn sessions(&mut self) -> Vec<Session> {
         let mut found = Vec::new();
@@ -100,10 +105,16 @@ impl Seen {
             Some("assistant") if entry["isApiErrorMessage"] == true => { self.failed_at = when; self.failure = entry["error"].as_str().unwrap_or_default().into() }
             Some("assistant") => {
                 self.failed_at = 0;
+                self.said.clear();
+                if entry["message"]["stop_reason"] == "end_turn" && let Some(text) = content.as_array().and_then(|c| c.iter().rev().find_map(|b| b["text"].as_str())) {
+                    let from = text.char_indices().rev().nth(SAID).map_or(0, |(i, _)| i);
+                    (self.said, self.said_at) = (text[from..].into(), when);
+                }
                 if let Some(tool) = content.as_array().and_then(|c| c.iter().rev().find(|b| b["type"] == "tool_use")).and_then(|b| b["name"].as_str()) { self.tool = tool.into(); self.tool_at = when }
             }
             Some("user") => {
                 let text = content.as_str().or_else(|| content.as_array().and_then(|c| c.iter().find_map(|b| b["text"].as_str()))).unwrap_or_default();
+                self.said.clear();
                 if text.starts_with("[Request interrupted by user") { self.stopped_at = when }
             }
             _ => {}

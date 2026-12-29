@@ -43,3 +43,27 @@ test('walks and reads by himself when nothing happens', () => {
   chance.push(0, 0.9); run(1); assert.equal(pet.now(), 'read'); run(12); assert.equal(pet.now(), 'idle');
 });
 test('falls asleep when you are away, and wakes up', () => { pet.play('idle'); send('pointermove', [10, 10]); run(260); assert.equal(pet.now(), 'sleep'); send('pointermove', [500, 500]); run(2); assert.notEqual(pet.now(), 'sleep'); });
+
+// ---- The hunt ----
+/** Does one part of a hunt, and returns if he got to its end. */
+async function trip(seconds, ...what) { let ok; pet.trip(...what).then((v) => { ok = v; }); for (let i = 0; i < seconds * 30 && ok === undefined; i++) { run(1 / 30); await null; } return ok; }
+const units = (x, y) => [x / SCALE, y / SCALE], near = ([x, y], [a, b], gap = 4) => assert.ok(Math.abs(x - a) < gap && Math.abs(y - b) < gap, `he is at ${x}, ${y}, not at ${a}, ${b}`);
+for (const [edge, to] of Object.entries({ left: [4, 500], right: [W - 4, 400], top: [800, 6], bottom: [700, H - 4], floor: [900, 400] })) {
+  test(`hunts from the ${edge} and comes back`, async () => {
+    drag(to); const spot = pet.spot(), before = pet.now(), start = feet(); send('pointermove', [600, 420]);
+    assert.ok(await trip(4, 'notice')); assert.ok(await trip(3, 'stalk')); assert.equal(pet.now(), 'hunt');
+    assert.ok(await trip(5, 'pounce', ...units(640, 480), -1)); assert.equal(pet.now(), 'perch'); run(1); near(feet(), [640, 480]);
+    pet.work('work'); run(1); assert.equal(pet.now(), 'perch', 'Claude does not call him off'); pet.work('idle');
+    assert.ok(await trip(4, 'drop', true)); assert.ok(await trip(5, 'settle', spot)); assert.equal(pet.now(), before); run(1); if (edge !== 'floor') near(feet(), start, 30);
+  });
+}
+for (const way of [[1, 0], [-1, 0], [0, -1], [0, 1]]) {
+  test(`hunts on another screen, ${way}`, async () => {
+    drag([900, 400]); const spot = pet.spot(), unseen = () => { const [x, y] = feet(); return x < -40 || x > W + 40 || y < 0 || y > H + 110; };
+    assert.ok(await trip(6, 'leave', ...way)); assert.ok(unseen(), 'he is gone'); pet.moved(); pet.enter(...way); run(1 / 30); assert.ok(unseen(), 'he comes from outside'); if (way[0]) assert.equal(Math.sign(feet()[0] - W / 2), -way[0]);
+    assert.ok(await trip(6, 'pounce', ...units(500, 300), 1)); near(feet(), [500, 300]);
+    const back = way.map((v) => -v); assert.ok(await trip(4, 'drop', false)); assert.ok(await trip(6, 'leave', ...back)); assert.ok(unseen()); pet.enter(...back); assert.ok(await trip(6, 'settle', spot)); near(feet(), [900, H - 4], 40); assert.equal(pet.now(), 'idle');
+  });
+}
+test('you can pick him up in the middle of a hunt', async () => { drag([900, 400]); send('pointermove', [300, 300]); const hunting = trip(2, 'stalk'); await null; run(0.5); drag([700, 400]); assert.equal(await hunting, false); assert.equal(pet.now(), 'idle'); });
+test('a menu command ends a hunt', async () => { assert.ok(await trip(4, 'pounce', ...units(500, 400), 1)); pet.play('read'); run(3); assert.equal(pet.now(), 'read'); near(feet(), [500, H - 4], 30); pet.play('idle'); });

@@ -10,6 +10,34 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-selec
 #bubble i{position:absolute;left:var(--tip);bottom:-7px;width:9px;height:9px;margin-left:-6px;background:#fff;border:solid #120d08;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) skew(8deg,8deg)}
 #bubble[data-way=down] i{bottom:auto;top:-7px;border-width:1.8px 0 0 1.8px}
 @keyframes pop{from{transform:scale(.5)}}
+#card{position:absolute;box-sizing:border-box;width:300px;visibility:hidden;pointer-events:none;font:500 13px/1.35 ui-rounded,"SF Pro Rounded","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#120d08}
+#card.on{visibility:visible;pointer-events:auto}
+#card>div{box-sizing:border-box;padding:11px 12px 9px;background:#fff;border:1.8px solid #120d08;border-radius:15px;transform-origin:var(--foot) 0}
+#card.on>div{animation:unfold .3s cubic-bezier(.3,1.5,.5,1)}
+#card.off{visibility:visible}#card.off>div{animation:fold .2s ease-in forwards}
+@keyframes unfold{from{transform:scale(.5,.05)}}@keyframes fold{to{transform:scale(.18,.05);opacity:0}}
+#card header{display:flex;gap:6px;align-items:baseline;font-size:11px;color:#6b5f52;white-space:nowrap}
+#card header b{color:#120d08;font-weight:700;overflow:hidden;text-overflow:ellipsis}#card header span{overflow:hidden;text-overflow:ellipsis;flex:1}#card header em{font-style:normal}
+#card .text{margin:3px 0 9px;font-size:14px;font-weight:650;line-height:1.3;max-height:clamp(110px,100vh - 640px,240px);overflow-y:auto;overflow-wrap:anywhere;white-space:pre-line}
+#card .list{display:grid;gap:6px;max-height:clamp(236px,100vh - 420px,400px);overflow-y:auto}
+#card .cut{-webkit-mask:linear-gradient(#000 calc(100% - 34px),#0003);mask:linear-gradient(#000 calc(100% - 34px),#0003)}
+#card button{font:inherit;color:inherit;text-align:left;margin:0;background:#fff;border:1.5px solid #120d08;border-radius:10px;padding:6px 10px;cursor:pointer}
+#card button:active{transform:translateY(1px)}
+#card .hot{background:#f8edd8}#card [aria-pressed=true]{background:#e9cf9f}#card button:disabled{color:#8b8177;border-color:#c9c1b6;background:#fff;cursor:default}
+#card .choice{display:flex;gap:8px;align-items:flex-start;width:100%}#card .choice span{min-width:0;overflow-wrap:anywhere}#card .choice b{display:block;font-weight:650}
+#card .choice small{display:block;font-size:11.5px;line-height:1.3;color:#6b5f52}#card [aria-pressed=true] small{color:#4d4236}
+#card .box{flex:none;width:13px;height:13px;margin-top:2px;box-sizing:border-box;border:1.5px solid #120d08;border-radius:4px;background:#fff}
+#card [aria-pressed=true] .box{background:#120d08;box-shadow:inset 0 0 0 2px #e9cf9f}
+#card .own{display:flex;gap:6px;margin-top:6px}
+#card input{flex:1;min-width:0;box-sizing:border-box;font:inherit;color:inherit;background:#fff;border:1.5px solid #c9c1b6;border-radius:10px;padding:6px 10px;outline:none;user-select:text;-webkit-user-select:text}
+#card input::placeholder{color:#8b8177}#card input:focus{border-color:#120d08}
+#card .all{margin:0 0 8px;max-height:clamp(190px,100vh - 520px,320px);overflow-y:auto;outline:none}
+#card pre{margin:0;padding:8px 9px;background:#f6f3ee;border-radius:9px;font:500 11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#card h2{margin:8px 0 2px;font-size:11.5px;font-weight:700}#card .rest{margin:0;font-size:11.5px;color:#6b5f52;overflow-wrap:anywhere}#card .rest b{font-weight:650;color:#4d4236}
+#card .where{margin:0 0 8px;font-size:11.5px;color:#6b5f52;overflow-wrap:anywhere;max-height:48px;overflow-y:auto}
+#card .row{display:flex;gap:6px}#card .row button{flex:1;text-align:center;font-weight:650;white-space:nowrap}#card .yes:not(:disabled){background:#e9cf9f}#card .yes.hot:not(:disabled){background:#dfbe84}
+#card footer{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:20px}#card footer small{flex:1;font-size:11px;color:#6b5f52}
+#card .link{border-color:transparent;padding:1px 6px;font-size:12px;color:#6b5f52}
 </style>
-<svg id="stage"></svg><div id="bubble"><div><span></span><i></i></div></div><p id="hint" hidden></p><div id="states" hidden></div>
+<svg id="stage"></svg><div id="bubble"><div><span></span><i></i></div></div><div id="card" role="dialog" aria-label="Claude asks"><div></div></div><p id="hint" hidden></p><div id="states" hidden></div>
 <script src="host.js"></script></html>

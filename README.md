@@ -1,6 +1,6 @@
 # Nudaeng
 
-A small dog that lives on your desktop, on macOS and Windows. He shows what your running Claude Code sessions do, holds on to the edges of the screen, and reacts when you play with him.
+A small dog that lives on your desktop, on macOS and Windows. He shows what your running Claude Code sessions do, brings you Claude's questions, holds on to the edges of the screen, and reacts when you play with him.
 
 ![All his states](out/nudaeng/board.png)
 
@@ -19,7 +19,7 @@ Right-click him, or click his face in the menu bar or the taskbar corner, for hi
 
 ## How he knows what Claude does
 
-He only reads the files that Claude Code itself keeps in its folder, `~/.claude` or `CLAUDE_CONFIG_DIR`. There is nothing to set up, and nothing leaves your computer.
+He only reads the files that Claude Code itself keeps in its folder, `~/.claude` or `CLAUDE_CONFIG_DIR`. There is nothing to set up for this, and nothing leaves your computer.
 
 | What | Where |
 | --- | --- |
@@ -30,9 +30,25 @@ He needs a recent Claude Code that writes a `status` for every session. These fi
 
 Two limits: "Low on cookies" never starts by itself, because nothing records how much of the plan is left. "Cleaning up" shows only after a conversation was compacted.
 
+## Answer Claude from him
+
+Right-click him and turn on **Answer Claude from here**. When Claude asks a question or needs a permission, he waits until you stop typing for 2 seconds, comes to the screen you work on, and lands beside your pointer with a card. Click an answer, and he carries it back.
+
+| On the card | What it does |
+| --- | --- |
+| An option, or your own words | Answers the question. He takes the keyboard only while you type in the field |
+| **Allow once**, **Deny** | Answers a permission. The card shows every detail and the folder. A long command must be scrolled to its end first. "Always allow" stays in Claude Code |
+| **Later** | He goes back and waits. Click him to see the card again |
+
+Claude Code shows the same question as always, and the first answer counts. **Hunt for my answers** in the same menu stops the jumps: then he waves until you click him.
+
+It works with Claude Code in VS Code, the desktop app and the terminal, on the same computer. It does not work with Claude Code on the web or over SSH, and it leaves scripts such as `claude -p` alone. Two things stay in Claude Code: a plan that needs your approval, and a question that Claude asks in plain text. For plain text he waves and says the question.
+
+The menu adds one entry under `hooks.PermissionRequest` in the `settings.json` of Claude Code, and removes it again. If you move or delete him, turn it off first. The entry starts the app for a moment, and that copy talks to him on your own computer only. Both sides prove that they know a secret word that only your account can read, so other people on the same computer can neither see nor answer your questions. When he does not run, you answer in Claude Code as before.
+
 ## Make your own pet
 
-You need pictures, not code. One picture is enough, and up to 26 states can have their own.
+You need pictures, not code. One picture is enough, and up to 28 states can have their own.
 
 1. Fork or download this project, and run `npm install`. You need [Node](https://nodejs.org) 22, and [Rust](https://rustup.rs) for the desktop app. macOS also needs the Xcode command line tools, and Windows the Visual Studio C++ build tools.
 2. Put your pictures in a folder.
@@ -78,9 +94,12 @@ Add `-- --model=oat` to use another model for once. To change it for good, chang
 | `play.mjs` | Behavior: walking, dragging, petting, edges, reactions. The same for every model |
 | `claude.mjs` | Turns Claude's sessions into a state and a line to say |
 | `draw.mjs` | Tools for time, bending paths and outlines, for models drawn by code |
-| `app/host.mjs`, `app/index.html` | The page inside the app: pointer, speech bubble, menu |
+| `app/host.mjs`, `app/index.html` | The page inside the app: pointer, speech bubble, menu, and the hunt for your answers |
+| `app/ask.mjs`, `app/card.mjs` | What a question from Claude means, where the card goes, and the card |
 | `app/src/main.rs` | The window, the pointer and the menu of the system |
 | `app/src/claude.rs` | Reads Claude's sessions |
+| `app/src/ask.rs`, `app/src/link.rs` | Carries questions and answers, and adds the entry to Claude's settings |
+| `app/src/system.rs` | What macOS and Windows do in different ways |
 | `tools/` | The commands |
 | `test/` | The tests, with one that plays with him on a real Windows desktop |
 

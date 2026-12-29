@@ -42,6 +42,8 @@ The state is the file name. The last column is shown while there is no picture f
 | `long-work` | Working for a long time | One task takes over 10 minutes | `work` |
 | `many-sessions` | Building | 3 or more sessions are working | `work` |
 | `question` | Has a question | Claude needs your answer | `idle` |
+| `stalk` | Stalking | He creeps closer before he brings you a question | `walk` |
+| `pounce` | Pouncing | He jumps to your pointer with the question | `held` |
 | `one-helper` | One helper | 1 subagent is running | `work` |
 | `many-helpers` | Many helpers | 2 or more subagents are running | `one-helper` |
 | `search` | Searching | Claude searches files or the web | `work` |

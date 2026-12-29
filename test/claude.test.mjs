@@ -45,3 +45,12 @@ test('a session without the time of its prompt counts from when it was first see
   assert.deepEqual(after([0, busy(none)], [6 * 60, session(none)]).news, [['shop is done, after 6 minutes', 8]]);
   assert.equal(after([0, busy(none)], [20, session({ ...none, failedAt: START + 19000, failure: 'server_error' })]).state, 'error');
 });
+test('a question in plain text at the end of an answer', () => {
+  const said = (text) => ({ said: text, saidAt: START + 9500 }), it = after([5, busy()], [10, session(said('All done.\n\n**Q1:** Shall I publish `v2`?'))]);
+  assert.equal(it.state, 'question'); assert.equal(it.news.at(-1)[0], 'shop asks: Shall I publish v2?'); assert.equal(it.must, '');
+  assert.equal(after([5, busy()], [10, session()], [11, session(said('May I delete it?'))]).news[0][0], 'shop asks: May I delete it?', 'the file can come later');
+  assert.deepEqual(after([5, busy()], [10, session(said('May I delete it?'))], [11, session(said('May I delete it?'))]).news, [], 'only once');
+  assert.equal(after([5, busy()], [10, session(said('May I delete it?'))], [19, busy({ promptedAt: START + 18500 })]).state, 'think', 'you replied');
+  assert.equal(after([5, busy()], [10, session(said('Is it fast? Yes. ' + 'It takes two seconds on this computer. '.repeat(6)))]).state, 'done');
+  assert.equal(after([5, busy()], [10, session(said('Run this:\n```sh\nls ?\n```'))]).state, 'done');
+});

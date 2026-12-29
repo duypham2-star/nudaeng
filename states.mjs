@@ -11,6 +11,8 @@ export const STATES = {
   'long-work': { title: 'Working for a long time', when: 'One task takes over 10 minutes', instead: 'work', words: 'toilet waiting exhausted sweating' },
   'many-sessions': { title: 'Building', when: '3 or more sessions are working', instead: 'work', words: 'build building busy hammer construction' },
   question: { title: 'Has a question', when: 'Claude needs your answer', instead: 'idle', mark: '?', words: 'ask asking wave waving hello hi raise attention' },
+  stalk: { title: 'Stalking', when: 'He saw a question and sneaks up on you', instead: 'walk', words: 'stalking sneak sneaking hunt hunting hunter crouch creep prowl' },
+  pounce: { title: 'Pouncing', when: 'He jumps to you with the question', instead: 'held', words: 'pouncing leap leaping attack catch' },
   'one-helper': { title: 'One helper', when: '1 subagent is running', instead: 'work', words: 'helper music dance dancing headphones' },
   'many-helpers': { title: 'Many helpers', when: '2 or more subagents are running', instead: 'one-helper', words: 'helpers juggle juggling team' },
   search: { title: 'Searching', when: 'Claude searches files or the web', instead: 'work', words: 'searching dig digging look looking sniff sniffing magnifier' },
@@ -31,7 +33,7 @@ export const STATES = {
 };
 /** What people see together in the menu and on the board. */
 export const GROUPS = {
-  'Free time': ['idle', 'walk', 'read', 'doze', 'peek'], 'At work': ['think', 'work', 'long-work', 'many-sessions', 'question', 'one-helper', 'many-helpers', 'search', 'clean-up', 'carry'],
+  'Free time': ['idle', 'walk', 'read', 'doze', 'peek'], 'At work': ['think', 'work', 'long-work', 'many-sessions', 'question', 'stalk', 'pounce', 'one-helper', 'many-helpers', 'search', 'clean-up', 'carry'],
   'How it went': ['done', 'error', 'hungry', 'sleep'], 'Play with him': ['dizzy'],
 };
 export const EDGES = ['left', 'right', 'top', 'bottom'];

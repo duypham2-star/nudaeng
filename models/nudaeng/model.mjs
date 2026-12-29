@@ -104,6 +104,19 @@ const all = {
     return stand({ ...breath(t, 1.6), tilt: 3 + 2.5 * wave(t, 0.8, -0.1), lean: 3 * s, blink: beat(t, [1.1]), look: [5, -1], earLeft: 5 * wave(t, 0.8, -0.25), earRight: -5 * wave(t, 0.8, -0.25), armRight: () => part.arms.right.up(e, [e[0] + 82 * Math.sin(a) - 8, e[1] - 82 * Math.cos(a)]) })
       + show(1.6 * s, mark('M474 190Q482 208 477 230M496 178Q508 206 501 238', 5.5));
   } },
+  stalk: { seconds: 1.6, draw: (t) => {
+    // He creeps on low legs, then stops and wiggles before the jump.
+    const creep = keys(t, [[0.75, 1], [0.95, 0], [1.5, 0], [1.6, 1]]), ready = 1 - creep, s = wave(t, 0.8), wiggle = ready * wave(t, 0.16);
+    return stand({ lift: 12 * creep, stretch: -0.15 - 0.07 * ready + 0.01 * s * creep, belly: 0.05 + 0.05 * ready, lean: 46 + 10 * ready + 9 * wiggle, tilt: 9 + 3 * ready - 2 * wiggle, look: [8, 1], blink: 0.12, earLeft: 14 + 5 * wiggle, earRight: -12 + 5 * wiggle,
+      legs: creep > 0.02 ? () => walking(t / 0.8) : undefined, armLeft: () => part.arms.left.desk([6, 372], [70 + 10 * s * creep, 408]), armRight: () => part.arms.right.up([408 + 6 * wiggle, 352], [424 - 10 * s * creep, 292 + 10 * ready]) });
+  } },
+  pounce: { seconds: 1.2, draw: (t) => {
+    // Low, through the air with both paws first, and down again.
+    const fly = keys(t, [[0.2, 0], [0.36, 1], [0.84, 1], [0.98, 0]]), low = 1 - fly, high = clamp((t - 0.3) / 0.6), arc = 4 * high * (1 - high);
+    return stand({ lift: 30 * arc, stretch: 0.09 * fly - 0.17 * low * (t < 0.1 || t > 1.1 ? 0.5 : 1), belly: 0.07 * low - 0.05 * fly, lean: 30 * low + 14 * fly, tilt: 6 * low - 9 * fly, look: [8, 2], earLeft: 26 * fly, earRight: -30 * fly,
+      legs: fly > 0.4 ? () => part.legs.hang(part.body.hips[0], -22 * fly) + part.legs.hang(part.body.hips[1], -26 * fly) : undefined,
+      armLeft: () => part.arms.left.up([-10 + 14 * low, 288 + 70 * low], [20 + 30 * low, 196 + 180 * low]), armRight: () => part.arms.right.up([400, 268 + 70 * low], [440 - 20 * low, 186 + 140 * low]) });
+  } },
   work: { seconds: 2.4, draw: (t) => {
     const busy = keys(t, [[1.4, 1], [1.5, 0], [2.3, 0], [2.4, 1]]), tap = (shift) => -11 * busy * Math.max(0, wave(t, 0.4, shift)), enter = keys(t, [[1.6, 0], [1.95, -40], [2.05, 2], [2.15, 0]]), jump = -5 * beat(t, [2.1], 0.08);
     return part.mug(t) + stand({ ...breath(t), tilt: -1 + 1.2 * busy * wave(t, 0.8), look: [3.5 * busy * wave(t, 0.8), 4], blink: beat(t, [1.6]), earLeft: 3 * wave(t, 0.8), earRight: -3 * wave(t, 0.8) - 8 * beat(t, [2.15], 0.12), front: () => part.laptop(jump),

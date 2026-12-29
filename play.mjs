@@ -21,6 +21,10 @@ let goal = null, steps = 0, pace = 1, face = 1, called = -9;
 let side = 'right', atEdge = false, out = 0, shakes = [], woozy = -9;
 const dog = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, squash: 0, push: 0, belly: 0 }, look = [0, 0], bits = [];
 const pointer = { x: 0, y: 0, vx: 0, vy: 0, here: false, moved: -9 };
+/** A trip is one part of a hunt. He does only this until it ends, and `done` says if he got there. `pose` is the picture it wants: a state and a time in its loop. */
+let trip = null, pose = null, loaded = false;
+/** Also true for a moment between two parts of a hunt. */
+const onHunt = () => !!(trip || pose || mode === 'leap' || mode === 'perch');
 
 function resize() {
   const r = stage.getBoundingClientRect(), before = width;
@@ -59,9 +63,9 @@ function play(name, { from = 0, until = Infinity, then = name } = {}) {
 }
 /** The edge under the pointer, if any. */
 const edgeAt = () => (pointer.x < (PET.reach ?? 70) ? 'left' : pointer.x > width - (PET.reach ?? 70) ? 'right' : pointer.y < (PET.reach ?? 60) ? 'top' : pointer.y > floor + FLOOR_ROOM - (PET.reach ?? 48) ? 'bottom' : null);
-function hold(edge) {
+function hold(edge, y = pointer.y + 230) {
   play('peek'); goal = null; side = edge; atEdge = true; mode = 'ground'; dog.vx = dog.vy = dog.angle = dog.spin = 0; face = 1;
-  dog.y = edge === 'left' || edge === 'right' ? Math.max(480, Math.min(floor, pointer.y + 230)) : floor; dog.x = Math.max(190, Math.min(width - 190, dog.x));
+  dog.y = edge === 'left' || edge === 'right' ? Math.max(480, Math.min(floor, y)) : floor; dog.x = Math.max(190, Math.min(width - 190, dog.x));
 }
 /** Lets go of the edge, close to where he was. */
 function leaveEdge() {
@@ -82,7 +86,7 @@ const hearts = (count) => { for (let i = 0; i < count; i++) bits.push({ kind: 'h
 
 // ---- The pointer ----
 const own = () => { const x = pointer.x - dog.x + SCRUFF[0]; return [face > 0 ? x : 2 * MIRROR - x, pointer.y - dog.y + FEET]; };
-const free = () => mode === 'ground' && ends === Infinity && petted < 0.35;
+const free = () => !onHunt() && mode === 'ground' && ends === Infinity && petted < 0.35;
 function walkTo(x, speed = 1.25) { goal = Math.max(150, Math.min(width - 150, x)); pace = speed; }
 function touched() {
   if (state === 'peek') return null;
@@ -101,6 +105,7 @@ function follow(e) {
   return dx;
 }
 function poke(where) {
+  if (PET.poked?.()) return;
   if (where === 'edge') { play(work); return; }
   if (asleep()) { wake(); talk(one('I was not asleep.', 'Huh? What?')); return; }
   talk(where === 'head' ? one('Hey!', 'Boop.') : one('That tickles.', 'My belly!', 'Hey!'), 1.8);
@@ -123,7 +128,8 @@ stage.addEventListener('pointerdown', (e) => {
 });
 addEventListener('pointermove', (e) => {
   const dx = follow(e);
-  if (press && mode !== 'held' && !(press.touch && press.where === 'head') && Math.hypot(pointer.x - press.x, pointer.y - press.y) > (PET.slack ?? 18)) { if (asleep() || state === 'peek') play(work === 'sleep' ? 'idle' : work); mode = 'held'; talk(one('Whoa!', 'Where are we going?', 'I can walk, you know.')); goal = null; face = 1; shakes = []; }
+  if (press && trip === null && mode === 'perch' && Math.hypot(pointer.x - press.x, pointer.y - press.y) > (PET.slack ?? 18)) PET.taken?.();
+  if (press && mode !== 'held' && !(press.touch && press.where === 'head') && Math.hypot(pointer.x - press.x, pointer.y - press.y) > (PET.slack ?? 18)) { halt(); if (asleep() || ['peek', 'stalk', 'pounce', 'carry'].includes(state)) play(work === 'sleep' ? 'idle' : work); mode = 'held'; talk(one('Whoa!', 'Where are we going?', 'I can walk, you know.')); goal = null; face = 1; shakes = []; }
   if ((!press || press.touch) && !carried && mode === 'ground' && !swatting() && touched() === 'head') petted = Math.min(1.3, petted + Math.abs(dx) / 420);
   if (carried && asleep() && mouthGap() < 260) wake();
   if (mode === 'held' && Math.abs(pointer.vx) > 500 && Math.sign(pointer.vx) !== shakes.at(-1)?.way) {
@@ -148,6 +154,7 @@ const ease = (from, to, speed, dt) => from + (to - from) * (1 - Math.exp(-speed 
 function move(dt) {
   dog.push += (-300 * dog.squash - 13 * dog.push) * dt; dog.squash = Math.max(-0.3, Math.min(0.22, dog.squash + dog.push * dt));
   dog.belly = Math.max(0, dog.belly - 0.0015 * dt); headTurn = ease(headTurn, 0, 5, dt); petted = Math.max(0, petted - 0.75 * dt);
+  if (trip) { const { done } = trip.way.next(dt); if (done) end(true); }
   if (mode === 'held') {
     const x = ease(dog.x, pointer.x, 22, dt), y = ease(dog.y, Math.min(floor + 10, pointer.y + FEET - SCRUFF[1]), 22, dt), speed = (x - dog.x) / dt;
     dog.spin += (-70 * (dog.angle - Math.max(-55, Math.min(55, speed * 0.035))) - 5 * dog.spin) * dt; dog.x = x; dog.y = y;
@@ -183,6 +190,50 @@ function move(dt) {
   bits.splice(0, bits.length, ...bits.filter((b) => b.age < b.life));
 }
 
+// ---- The hunt ----
+function end(ok) { const { done } = trip; trip = null; done(ok); }
+/** Stops a hunt, for example because you pick him up. In the air he falls from where he is. */
+function halt() {
+  if (!onHunt()) return;
+  if (trip) end(false); pose = null; loaded = false; if (mode === 'leap' || mode === 'perch') { mode = 'air'; dog.vx = dog.vy = 0; }
+  play(work);
+}
+const LEAP = 1500, OUT = 260, BELOW = 640, wait = function* (seconds) { for (let t = 0; t < seconds;) t += yield; };
+/** One jump of his feet to (x, y), `high` units above the straight line. */
+function* leap(x, y, high, seconds) {
+  const { x: x0, y: y0 } = dog; mode = 'leap'; dog.spin = dog.vx = dog.vy = 0; if (Math.abs(x - x0) > 40) face = Math.sign(x - x0);
+  for (let u = 0; u < 1;) { u = Math.min(1, u + (yield) / seconds); dog.x = x0 + (x - x0) * u; dog.y = y0 + (y - y0) * u - 4 * high * u * (1 - u); dog.angle = face * 32 * Math.sin(Math.PI * u) * Math.min(1, Math.abs(x - x0) / 400); pose = loaded ? ['carry', 0.3 * u] : ['pounce', 0.36 + 0.5 * u]; }
+  dog.push -= 2.4;
+}
+/** Runs over the floor in long jumps until he is this close to x. */
+function* bound(x, close = 0) { while (Math.abs(x - dog.x) > close + 4) yield* leap(dog.x + Math.sign(x - dog.x) * Math.min(LEAP, Math.abs(x - dog.x) - close * 0.6), floor, 190, 0.3); }
+/** Every place is in units of the window, except `spot`, which spot() returns. A way is [across, down]: [1, 0] is to the right, [0, -1] is up. */
+const TRIPS = {
+  /** He sees a question: he lets go of an edge, lands, and looks at you with his ears up. */
+  * notice() { loaded = false; play('stalk'); pose = ['idle', 1]; while (mode !== 'ground') yield; face = pointer.x < dog.x ? -1 : 1; startled = clock; hop(620); yield; while (mode !== 'ground') yield; yield* wait(0.35); },
+  /** He creeps closer, then wiggles. */
+  * stalk() { play('stalk'); face = pointer.x < dog.x ? -1 : 1; for (let t = 0; t < 1.5;) { const dt = yield; t += dt; if (t < 0.85) dog.x = Math.max(150, Math.min(width - 150, dog.x + face * SPEED * 0.8 * dt)); pose = ['stalk', Math.min(t, 1.5)]; } },
+  /** He jumps to (x, y) and stays there, on top of the card. */
+  * pounce(x, y, toward) {
+    loaded = false;
+    if (mode === 'ground') { play('stalk'); yield* bound(x, LEAP * 0.8); for (let t = 0; t < 0.18;) { t += yield; pose = ['pounce', Math.min(0.3, 0.1 + t)]; } }
+    yield* leap(x, y, 240, Math.max(0.42, Math.min(0.68, Math.hypot(x - dog.x, y - dog.y) / 4600)));
+    state = 'question'; began = clock; ends = Infinity; pose = null; mode = 'perch'; face = toward; dog.angle = 0; dog.push -= 2.2;
+  },
+  /** He leaves the screen that way. */
+  * leave(across, down) { if (state !== 'carry') play('stalk'); if (across) yield* bound(across > 0 ? width + OUT : -OUT); else if (down < 0) yield* leap(dog.x + face * 160, -80, 0, 0.45); else yield* leap(dog.x + face * 160, floor + BELOW, 300, 0.55); },
+  /** He jumps off the card, with a box when he carries your answer. */
+  * drop(box) { loaded = box; play(box ? 'carry' : 'walk'); mode = 'air'; dog.vy = -700; dog.vx = 0; pose = [box ? 'carry' : 'idle', 0]; while (mode !== 'ground') yield; },
+  /** He goes back to where he was before the hunt. */
+  * settle({ edge, part, up }) {
+    if (mode === 'leap') yield* leap(dog.x, floor, dog.y > floor ? 500 : 0, 0.5);
+    const aside = edge === 'left' ? 165 : edge === 'right' ? width - 165 : Math.max(190, Math.min(width - 190, part * width)), pace = Math.max(1.6 * SPEED, Math.abs(aside - dog.x) / 1.8); mode = 'ground'; dog.y = floor;
+    while (Math.abs(aside - dog.x) > 4) { const dt = yield; face = Math.sign(aside - dog.x); dog.x += face * Math.min(Math.abs(aside - dog.x), pace * dt); steps += Math.min(3, pace / SPEED) * dt; pose = [loaded ? 'carry' : 'walk', steps]; }
+    if (edge === 'top') yield* leap(aside, FEET - HOLDS.top.line, 60, 0.5); else if (up > 60 && (edge === 'left' || edge === 'right')) yield* leap(aside, floor - up, 160, 0.45);
+    const y = floor - up; pose = null; loaded = false; mode = 'ground'; dog.angle = 0; dog.y = floor; if (edge) hold(edge, y); else play(work);
+  },
+};
+
 /** While you are the fly, he follows you and swings when you come near the bat. */
 function bug(dt) {
   if (!swatting() || !pointer.here) return undefined;
@@ -211,10 +262,10 @@ function draw(dt) {
     ears: (bliss ? 7 * Math.sin(clock * 14) : 0) + Math.max(-12, Math.min(26, -dog.push * 5 + (mode === 'air' ? dog.vy * 0.02 : 0))) + 14 * jump,
   };
   const edge = state === 'peek' && atEdge, loop = (name, time = t) => model.draw(name, time % model.seconds(name), hand);
-  const body = mode === 'held' ? model.draw('held', 0, hand) : edge ? model.draw(`edge-${side}`, t % 4.8, { ...hand, follow: side === 'top' ? attention : 0, tilt: 0, lean: 0, wall: false, out }) : goal !== null && free() ? loop(state === 'carry' ? 'carry' : 'walk', steps) : loop(state === 'walk' ? 'idle' : state);
+  const body = mode === 'held' ? model.draw('held', 0, hand) : pose ? loop(...pose) : edge ? model.draw(`edge-${side}`, t % 4.8, { ...hand, follow: side === 'top' ? attention : 0, tilt: 0, lean: 0, wall: false, out }) : goal !== null && free() ? loop(state === 'carry' ? 'carry' : 'walk', steps) : loop(state === 'walk' ? 'idle' : state);
   const holding = edge && mode === 'ground', place = holding ? `translate(${corner().join(' ')})` : `translate(${dog.x - SCRUFF[0]} ${dog.y - FEET}) rotate(${dog.angle} ${SCRUFF})${face > 0 ? '' : ` translate(${2 * MIRROR} 0) scale(-1 1)`}`;
   const up = clamp((floor - dog.y) / 500), [px, py] = plate(), cast = mode !== 'held' && model.shadow[state], [middle, radius] = cast || model.shadow.standing;
-  const shadow = holding || (cast === null && mode === 'ground') ? '' : `<ellipse pointer-events="none" cx="${dog.x - SCRUFF[0] + (cast || face > 0 ? middle : 2 * MIRROR - middle)}" cy="${floor + 3}" rx="${radius * (1 - 0.5 * up)}" ry="${8 * (1 - 0.5 * up)}" fill="#120d08" opacity="${0.16 * (1 - 0.6 * up)}"/>`;
+  const shadow = holding || mode === 'perch' || (cast === null && mode === 'ground') ? '' : `<ellipse pointer-events="none" cx="${dog.x - SCRUFF[0] + (cast || face > 0 ? middle : 2 * MIRROR - middle)}" cy="${floor + 3}" rx="${radius * (1 - 0.5 * up)}" ry="${8 * (1 - 0.5 * up)}" fill="#120d08" opacity="${0.16 * (1 - 0.6 * up)}"/>`;
   const dish = `<ellipse cx="${px}" cy="${py}" rx="74" ry="13" fill="#fff" stroke="#120d08" stroke-width="6"/>` + cookie.whole(px - 26, py - 34, -14) + cookie.whole(px + 30, py - 32, 40) + cookie.whole(px + 2, py - 66, 170) + line(`M${px - 62} ${py + 2}Q${px} ${py + 16} ${px + 62} ${py + 2}`, 5);
   layer(ground, `${PET.desk ? '' : `<rect x="-50" y="${floor - 34}" width="${width + 100}" height="400" fill="#c6dccf"/>`}${shadow}${PET.desk ? '' : dish}`);
   layer(him, body.picture); him.setAttribute('transform', `${place} ${body.move}`.trim());
@@ -235,25 +286,35 @@ requestAnimationFrame(function frame(now) {
   move(dt); draw(dt); PET.drawn?.(); requestAnimationFrame(frame);
 });
 
+/** Menu commands end a hunt first. */
+const after = (what) => (...how) => { halt(); return what(...how); };
 return {
   groups: Object.entries(GROUPS).map(([title, names]) => ({ title, names, titles: names.map((name) => STATES[name].title) })),
-  play, talk, mouth,
+  play: after(play), talk, mouth,
+  /** Does one part of a hunt. The promise says if he got to its end. */
+  trip: (name, ...how) => new Promise((done) => { if (trip) end(false); trip = { way: TRIPS[name](...how), done }; }),
+  /** Puts him just outside the screen, on the side where he comes from, when he goes that way. */
+  enter(across, down) { mode = 'leap'; pose = ['pounce', 0.5]; dog.x = across > 0 ? -OUT : across < 0 ? width + OUT : Math.max(190, Math.min(width - 190, pointer.x + (pointer.x > width / 2 ? -700 : 700))); dog.y = across ? floor : down < 0 ? floor + BELOW : -80; if (across) mode = 'ground'; },
+  /** Where he is now, so that he can come back to it. */
+  spot: () => ({ edge: state === 'peek' && atEdge ? side : null, part: dog.x / width, up: floor - dog.y }),
+  hunting: onHunt,
+  halt,
   must(text) { must = text; },
   says: () => (clock < words.ends ? words.text : must),
   /** Claude's state changed. He does not let go of an edge or of your hand for it, and he finishes a short visit first. */
   work(name) {
     if (name === work) return;
     work = name;
-    if (mode === 'held' || (state === 'peek' && atEdge)) return;
+    if (mode === 'held' || (state === 'peek' && atEdge) || onHunt()) return;
     if (ends < Infinity && ['eat', 'error', 'dizzy'].includes(state)) next = name; else play(name);
   },
-  stick(edge) { if (edge === 'left' || edge === 'right') pointer.y = floor - 230; hold(edge); },
-  feed() { if (state === 'peek') play('idle'); feed(); },
-  call(x) { if (state !== 'idle') play('idle'); const to = x * width / stage.getBoundingClientRect().width; walkTo(to, Math.max(1.6, Math.min(4, Math.abs(to - dog.x) / SPEED / 4))); },
+  stick(edge) { halt(); if (edge === 'left' || edge === 'right') pointer.y = floor - 230; hold(edge); },
+  feed() { halt(); if (state === 'peek') play('idle'); feed(); },
+  call(x) { halt(); if (state !== 'idle') play('idle'); const to = x * width / stage.getBoundingClientRect().width; walkTo(to, Math.max(1.6, Math.min(4, Math.abs(to - dog.x) / SPEED / 4))); },
   /** On another screen he keeps hanging from the hand. */
-  moved() { resize(); if (mode === 'held') { dog.x = pointer.x; dog.y = pointer.y + FEET - SCRUFF[1]; } else dog.x = Math.max(150, Math.min(width - 150, dog.x)); },
+  moved() { resize(); if (onHunt()) return; if (mode === 'held') { dog.x = pointer.x; dog.y = pointer.y + FEET - SCRUFF[1]; } else dog.x = Math.max(150, Math.min(width - 150, dog.x)); },
   held: () => mode === 'held',
   busy: () => mode !== 'ground' || goal !== null || petted > 0 || clock - startled < 1 || bits.length > 0 || Math.abs(dog.angle) > 0.5 || Math.abs(dog.squash) > 0.004 || (state === 'peek' && atEdge ? out > 0.12 && out < 0.98 || out > 0.5 && side !== 'top' : !['idle', 'sleep', 'read', 'long-work', 'think', 'work'].includes(state)),
-  now: () => (mode === 'held' ? 'held' : state === 'peek' && atEdge ? `edge ${side}` : state),
+  now: () => (mode === 'held' ? 'held' : mode === 'perch' ? 'perch' : onHunt() ? 'hunt' : state === 'peek' && atEdge ? `edge ${side}` : state),
 };
 }

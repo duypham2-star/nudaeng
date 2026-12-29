@@ -1,18 +1,20 @@
 // The page inside the desktop app. It is the same on macOS and Windows. main.rs gives it the pointer, Claude's sessions, the menu and the window.
 import { watcher } from '../claude.mjs';
 import { start } from '../play.mjs';
+import { allow, answer, deny, place as beside, understand } from './ask.mjs';
+import { card as makeCard } from './card.mjs';
 
-export function host(model) {
+export function host(it) {
 const { invoke } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
 const SIZES = [['Small', 0.176], ['Medium', 0.238], ['Large', 0.319], ['Extra large', 0.396]], LINES = ['Nothing to do. Pet me?', 'Is it cookie time?', 'It is quiet today.', 'Drag me to an edge. I hold on.'];
 const saved = (key, other) => localStorage.getItem(key) ?? other, stage = document.querySelector('#stage'), bubble = document.querySelector('#bubble'), words = bubble.querySelector('span');
-let size = +saved('size', 1), talks = saved('talk', 'yes') === 'yes', follows = saved('follow', 'yes') === 'yes', down = false, grabbed = false, calm = 0, moving = false, spoke = -1e9, topic = '', at = [-1e4, -1e4], said = '';
+let size = +saved('size', 1), talks = saved('talk', 'yes') === 'yes', follows = saved('follow', 'yes') === 'yes', hunts = saved('hunt', 'yes') === 'yes', linked = false, down = false, grabbed = false, calm = 0, moving = false, spoke = -1e9, topic = '', at = [-1e4, -1e4], said = '';
 
 /** Full speed while something happens. Fewer pictures while he only breathes and the pointer is far away. */
-const PET = { desk: true, floorRoom: 4, away: 180, pace: () => (calm > 40 ? 62 : 29), drawn };
+const PET = { desk: true, floorRoom: 4, away: 180, pace: () => (pet?.hunting() && pet.now() !== 'perch' ? 15 : calm > 40 ? 62 : 29), drawn, poked: () => called(), taken: () => letGo() };
 function measure() { const scale = SIZES[size]?.[1] ?? SIZES[1][1]; Object.assign(PET, { room: innerHeight / scale, reach: 26 / scale, slack: 5 / scale }); }
 let pet;
-measure(); pet = start(model, PET); addEventListener('resize', () => { measure(); settle(); });
+measure(); pet = start(it, PET); addEventListener('resize', () => { if (!travelling) settle(); });
 
 // ---- The pointer ----
 /** The app reports every move, also when the pointer is over another window. So the page's own moves are not needed. */
@@ -35,21 +37,22 @@ function solid(e, x, y) {
 }
 /** Is the pointer this close to his mouth? */
 const near = (gap) => { const k = innerWidth / stage.viewBox.baseVal.width, [x, y] = pet.mouth(); return Math.hypot(at[0] - x * k, at[1] - y * k) < gap; };
-function grab() { const on = down || onHim(at); if (on !== grabbed) { grabbed = on; invoke('grab', { on }); } }
+const onCard = () => card.has(document.elementFromPoint(...at));
+function grab() { const on = down || onHim(at) || onCard(); if (on !== grabbed) { grabbed = on; invoke('grab', { on }); } }
 listen('pointer', async ({ payload }) => {
   at = payload; const [x, y] = at, r = stage.getBoundingClientRect();
   if (down && pet.held() && !moving && (x < 0 || y < -60 || x > r.width || y > r.height + 120)) { moving = true; await invoke('fit', { here: true }).finally(() => { moving = false; }); }
-  tell('pointermove', x, y); if (near(500)) calm = Math.min(calm, 30); grab();
+  tell('pointermove', x, y); if (near(500)) calm = Math.min(calm, 30); grab(); card.hover(document.elementFromPoint(x, y));
 });
 for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
   addEventListener(type, (e) => {
-    if (own.has(e)) return;
+    if (own.has(e) || card.has(e.target)) return;
     e.stopImmediatePropagation(); at = [e.clientX, e.clientY];
     if (type === 'pointerdown' && e.button === 0 && !e.ctrlKey) { down = true; stage.setPointerCapture?.(e.pointerId); tell(type, ...at); }
-    if (down && (type === 'pointerup' || (type === 'pointermove' && !(e.buttons & 1)))) { down = false; tell('pointerup', ...at); localStorage.setItem('place', pet.now()); }
+    if (down && (type === 'pointerup' || (type === 'pointermove' && !(e.buttons & 1)))) { down = false; tell('pointerup', ...at); if (!origin) localStorage.setItem('place', pet.now()); }
   }, true);
 }
-addEventListener('contextmenu', (e) => { e.preventDefault(); invoke('popup', { items: menu() }); });
+addEventListener('contextmenu', (e) => { e.preventDefault(); if (!card.has(e.target)) invoke('popup', { items: menu() }); });
 
 // ---- Words ----
 /** Called after every picture. */
@@ -68,13 +71,88 @@ const read = watcher();
 /** News comes at once. Lines about ordinary work come at most every 25 seconds, and once in 90 seconds while nothing changes. */
 listen('claude', ({ payload }) => {
   const now = Date.now(), { state, must, news, line } = read(payload, now);
+  elsewhere(payload); seek();
   if (!follows) return;
-  pet.work(state); pet.must(must);
+  pet.work(state); pet.must(chasing ? '' : must);
+  if (chasing) return;
   if (news.length) { pet.talk(...news.at(-1)); spoke = now; return; }
   if (now - spoke < (state === topic ? 90000 : 25000)) return;
   if (line) pet.talk(line, 5); else if (now - spoke > 400000) pet.talk(LINES[Math.floor(Math.random() * LINES.length)], 4); else return;
   topic = state; spoke = now;
 });
+
+// ---- Questions ----
+/** The questions that wait for you, oldest first. Claude Code shows each one too, and the first answer counts. */
+let asks = [], chasing = null, bored = 0;
+/** Where he was before he left to hunt. It stays until he is back there, or until you give him another place. */
+let origin = null;
+/** Every new order for him ends the one before it: each step first checks that its own turn is not over. */
+let turn = 0, travelling = false, stale = false;
+const order = () => { const mine = ++turn, on = () => mine === turn; return { on, go: async (...what) => on() && await pet.trip(...what) && on() }; };
+const card = makeCard(document.querySelector('#card'), { keys: (on) => invoke('keys', { on }) });
+/** He waits until you have not touched anything for this long, in seconds, so he does not jump into your work. After so many seconds of work beside an open card he takes it away. */
+const PAUSE = 2, PATIENCE = 60, THANKS = ['Got it!', 'Thanks!', 'I will tell Claude.'];
+const unit = () => stage.viewBox.baseVal.width / innerWidth, waiting = () => asks.filter((q) => q !== chasing).length;
+listen('ask', ({ payload }) => { hear(payload); });
+listen('unask', ({ payload }) => { const q = asks.find((a) => a.id === payload); if (q) drop(q); });
+function hear(raw) {
+  // A question that comes while the page starts is told twice.
+  if (asks.some((a) => a.id === raw.id)) return;
+  let about = null; try { about = understand(raw); } catch (error) { console.error(error); }
+  if (about && follows) asks.push({ ...about, input: raw.input, seen: false, later: false, still: 0 }); else invoke('answer', { id: raw.id, out: null });
+}
+
+/** A session that waited and goes on was answered in Claude Code itself, so its card is old. So is a question whose session never waits: you were faster than the first look. */
+function elsewhere(sessions) {
+  for (const q of [...asks]) { const now = sessions.find((s) => s.id === q.session); if (now?.status === 'waiting') q.seen = true; else if (q.seen || (now && ++q.still > 4)) drop(q); }
+}
+function drop(q) { asks = asks.filter((a) => a !== q); invoke('answer', { id: q.id, out: null }); if (chasing === q) { if (card.open() && card.typing()) card.late(); else faster(); } }
+function faster() { card.fold(); pet.talk('You were faster!', 2.5); goHome(false); }
+async function seek() {
+  if (card.over()) { if ((!card.typing() || await invoke('idle') > PATIENCE) && card.over()) faster(); return; }
+  if (chasing) { bored = card.open() && !onCard() && !card.typing() && await invoke('idle') < 5 ? bored + 1 : 0; if (bored > PATIENCE) later(); return; }
+  const free = () => !chasing && !origin && !down && !pet.held() && !pet.hunting(), q = asks.find((a) => !a.later); if (!q || !hunts || !free()) return;
+  if (await invoke('idle') >= PAUSE && free() && asks.includes(q)) hunt(q);
+}
+/** A click on him while a question waits. */
+function called() { if (chasing) return true; if (!asks.length) return false; hunt(asks[0], true); return true; }
+
+/** Moves the window to another screen and waits until the page has its new size. The answer is where the pointer is now. */
+async function travel(to) {
+  travelling = true;
+  const settled = new Promise((done) => { addEventListener('resize', () => requestAnimationFrame(done), { once: true }); setTimeout(done, 300); }), point = await invoke('travel', { to });
+  await settled; travelling = false; measure(); pet.moved(); if (point) { at = point; tell('pointermove', ...at); }
+}
+/** `quick`: without the creeping. `keep`: the card is open and only needs another place, with everything you chose and typed. */
+async function hunt(q, quick = false, keep = false) {
+  const { on, go } = order(), lost = () => { if (on()) letGo(); };
+  chasing = q; bored = 0; pet.must(''); if (!origin) { origin = pet.spot(); invoke('leave'); }
+  if (!quick) { pet.talk(q.kind === 'permission' ? `${q.name} needs a yes!` : `${q.name} asks!`, 1.8); if (!await go('notice') || !await go('stalk')) return lost(); }
+  const way = keep ? [0, 0] : await invoke('away', { to: 'pointer' }); if (!on()) return;
+  if (way[0] || way[1]) { if (!await go('leave', ...way)) return lost(); await travel('pointer'); if (!on()) return; pet.enter(...way); }
+  const k = unit(), [head] = it.body.touch.standing, him = [(head[1] - head[0]) / k, it.body.tall / k], room = keep ? card.room() : card.prepare(q, { answer: (picks) => send(q, answer(q, picks)), allow: () => send(q, allow()), deny: () => send(q, deny()), later, more: waiting });
+  // You may go on while he jumps. Then he jumps again, so that the card never opens under your pointer.
+  let spot; const under = () => at[0] > spot.left - 12 && at[0] < spot.left + room[0] + 12 && at[1] > spot.top - 12 && at[1] < spot.top + room[1] + 12;
+  for (let i = 0; i < 4 && (!spot || under()); i++) { spot = beside(at, room, him, [innerWidth, innerHeight]); if (!await go('pounce', spot.foot * k, (spot.top + 1.5) * k, spot.face)) return lost(); }
+  card.show(spot);
+}
+function send(q, out) {
+  asks = asks.filter((a) => a !== q); invoke('answer', { id: q.id, out }); card.fold();
+  const next = asks.find((a) => !a.later); if (next) { hunt(next, true); return; }
+  pet.talk(THANKS[Math.floor(Math.random() * THANKS.length)], 2); goHome(true);
+}
+/** He takes the card away and waves until you click him. */
+function later() { if (!chasing) return; chasing.later = true; card.fold(); goHome(false); }
+/** You picked him up, or asked him for something else. He stays where he is now. */
+function letGo() { turn++; if (chasing) chasing.later = true; chasing = origin = null; card.fold(); pet.halt(); if (stale) settle(); }
+async function goHome(box) {
+  const { on, go } = order(), lost = () => { if (on()) letGo(); }; chasing = null;
+  if (!origin || pet.held() || !await go('drop', box)) return lost();
+  const way = await invoke('away', { to: 'home' }); if (!on()) return;
+  if (way[0] || way[1]) { if (!await go('leave', ...way)) return lost(); await travel('home'); if (!on()) return; pet.enter(...way); }
+  if (!await go('settle', origin)) return lost();
+  origin = null; if (stale) settle();
+}
 
 // ---- The menu ----
 const EDGES = ['left', 'right', 'top', 'bottom'], place = (value) => localStorage.setItem('place', value);
@@ -82,23 +160,34 @@ const menu = () => [
   { id: 'call', title: 'Come here' }, { id: 'feed', title: 'Give him a cookie' },
   { title: 'Hold an edge', items: EDGES.map((edge) => ({ id: `stick ${edge}`, title: edge[0].toUpperCase() + edge.slice(1), on: pet.now() === `edge ${edge}` })) },
   { title: 'Show me', items: pet.groups.map((g) => ({ title: g.title, items: g.names.map((name, i) => ({ id: `play ${name}`, title: g.titles[i] })) })) },
-  {}, { id: 'follow', title: 'Follow Claude', on: follows }, { id: 'talk', title: 'Talk', on: talks },
+  {}, { id: 'follow', title: 'Follow Claude', on: follows }, { id: 'link', title: 'Answer Claude from here', on: linked }, ...(linked ? [{ id: 'hunt', title: 'Hunt for my answers', on: hunts }] : []), { id: 'talk', title: 'Talk', on: talks },
   { title: 'Size', items: SIZES.map(([title], i) => ({ id: `size ${i}`, title, on: i === size })) },
-  {}, { id: 'quit', title: `Quit ${model.title}` },
+  {}, { id: 'quit', title: `Quit ${it.title}` },
 ];
 const tray = () => invoke('tray', { items: menu() });
 listen('menu', ({ payload }) => {
   const [what, value] = payload.split(' ');
+  if (origin && ['call', 'feed', 'stick', 'play', 'follow'].includes(what)) letGo();
   ({
     call: () => { pet.call(innerWidth / 2); place('ground'); }, feed: () => pet.feed(), stick: () => { pet.stick(value); place(`edge ${value}`); }, play: () => pet.play(value),
-    follow: () => { follows = !follows; localStorage.setItem('follow', follows ? 'yes' : 'no'); if (!follows) { pet.work('idle'); pet.must(''); } },
-    talk: () => { talks = !talks; localStorage.setItem('talk', talks ? 'yes' : 'no'); }, size: () => { size = +value; localStorage.setItem('size', size); measure(); settle(); },
+    follow: () => { follows = !follows; localStorage.setItem('follow', follows ? 'yes' : 'no'); if (!follows) { pet.work('idle'); pet.must(''); for (const q of asks) invoke('answer', { id: q.id, out: null }); asks = []; } },
+    link: async () => {
+      try { linked = await invoke('link', { on: !linked }); pet.talk(linked ? 'I will bring you what Claude asks.' : 'You answer in Claude Code again.', 5); } catch (error) { pet.talk(String(error), 9); }
+      tray();
+    },
+    hunt: () => { hunts = !hunts; localStorage.setItem('hunt', hunts ? 'yes' : 'no'); },
+    talk: () => { talks = !talks; localStorage.setItem('talk', talks ? 'yes' : 'no'); }, size: () => { size = +value; localStorage.setItem('size', size); settle(); },
   })[what]?.();
   tray();
 });
 
-/** After a new size or a new screen he goes back to the edge he was holding. */
-function settle() { if (!pet) return; const was = pet.now(); pet.moved(); if (was.startsWith('edge ')) pet.stick(was.slice(5)); }
+/** After a new size or a new screen he goes back to the edge he was holding. With a card he jumps to a new place for it, and on his way home he first gets there. */
+function settle() {
+  if (!pet) return;
+  measure(); stale = !!origin && !chasing; const was = pet.now(); pet.moved();
+  if (card.over()) faster(); else if (chasing) hunt(chasing, true, card.open()); else if (!origin && was.startsWith('edge ')) pet.stick(was.slice(5));
+}
 const was = saved('place', 'edge right'); if (was.startsWith('edge ')) pet.stick(was.slice(5));
-pet.talk(`Hi, I am ${model.title}!`, 4); tray(); invoke('ready');
+pet.talk(`Hi, I am ${it.title}!`, 4); tray(); invoke('ready');
+invoke('linked').then((on) => { linked = on; tray(); }); invoke('asked').then((all) => all.forEach(hear));
 }

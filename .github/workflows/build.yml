@@ -40,7 +40,7 @@ jobs:
       - name: Install the app and try it on the desktop
         if: matrix.name == 'Windows'
         shell: pwsh
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           $pet = Get-Content app/gen/*/tauri.json | ConvertFrom-Json
           Start-Process -Wait (Get-Item app/target/release/bundle/nsis/*-setup.exe).FullName /S

@@ -1,6 +1,6 @@
 [package]
 name = "desk-pet"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2024"
 
 [build-dependencies]
@@ -20,6 +20,11 @@ libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+webkit2gtk-sys = "3"
+x11rb = { version = "0.14", features = ["screensaver"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

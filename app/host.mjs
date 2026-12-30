@@ -1,4 +1,4 @@
-// The page inside the desktop app. It is the same on macOS and Windows. main.rs gives it the pointer, Claude's sessions, the menu and the window.
+// The page inside the desktop app. It is the same on every system. main.rs gives it the pointer, Claude's sessions, the menu and the window.
 import { watcher } from '../claude.mjs';
 import { start } from '../play.mjs';
 import { allow, answer, comes, deny, place as beside, understand } from './ask.mjs';
@@ -38,18 +38,32 @@ function solid(e, x, y) {
 /** Is the pointer this close to his mouth? */
 const near = (gap) => { const k = innerWidth / stage.viewBox.baseVal.width, [x, y] = pet.mouth(); return Math.hypot(at[0] - x * k, at[1] - y * k) < gap; };
 const onCard = () => card.has(document.elementFromPoint(...at));
+/** Some systems let the window take the pointer only at places that it told before. The app then asks for this outline: him in rows as wide as he is there, and his card. While you hold him it is the whole window. */
+let outlined = false, told = '', looked = 0;
+function outline(now) {
+  if (!outlined || now - looked < 120) return; looked = now;
+  const boxes = [], ROW = 10, add = (x, y, w, h) => boxes.push([x, y, w, h].map(Math.round));
+  if (down) add(0, 0, innerWidth, innerHeight);
+  else {
+    const r = stage.children[1].getBoundingClientRect(), from = Math.max(0, r.left), to = Math.min(innerWidth, r.right);
+    for (let y = Math.max(0, r.top) + ROW / 2; y < Math.min(innerHeight, r.bottom + ROW); y += ROW) { let a = from, b = to; while (a < b && !onHim([a, y])) a += 5; while (b > a && !onHim([b, y])) b -= 5; if (b > a) add(a - 5, y - ROW / 2, b - a + 10, ROW); }
+    if (card.open()) { const c = document.querySelector('#card').getBoundingClientRect(); add(c.left, c.top, c.width, c.height); }
+  }
+  const all = JSON.stringify(boxes); if (all !== told) { told = all; invoke('outline', { boxes }); }
+}
 function grab() { const on = down || onHim(at) || onCard(); if (on !== grabbed) { grabbed = on; invoke('grab', { on }); } }
 listen('pointer', async ({ payload }) => {
   at = payload; const [x, y] = at, r = stage.getBoundingClientRect();
   if (down && pet.held() && !moving && (x < 0 || y < -60 || x > r.width || y > r.height + 120)) { moving = true; await invoke('fit', { here: true }).finally(() => { moving = false; }); }
   tell('pointermove', x, y); if (near(500)) calm = Math.min(calm, 30); grab(); card.hover(document.elementFromPoint(x, y));
 });
-for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
+for (const type of ['pointermove', 'pointerdown', 'pointerup', 'pointercancel']) {
   addEventListener(type, (e) => {
     if (own.has(e) || card.has(e.target)) return;
-    e.stopImmediatePropagation(); at = [e.clientX, e.clientY];
+    // A cancel does not say where.
+    e.stopImmediatePropagation(); if (type !== 'pointercancel') at = [e.clientX, e.clientY];
     if (type === 'pointerdown' && e.button === 0 && !e.ctrlKey) { down = true; stage.setPointerCapture?.(e.pointerId); tell(type, ...at); }
-    if (down && (type === 'pointerup' || (type === 'pointermove' && !(e.buttons & 1)))) { down = false; tell('pointerup', ...at); if (!origin) localStorage.setItem('place', pet.now()); }
+    if (down && (type === 'pointerup' || type === 'pointercancel' || (type === 'pointermove' && !(e.buttons & 1)))) { down = false; tell('pointerup', ...at); if (!origin) localStorage.setItem('place', pet.now()); }
   }, true);
 }
 addEventListener('contextmenu', (e) => { e.preventDefault(); if (!card.has(e.target)) invoke('popup', { items: menu() }); });
@@ -60,6 +74,7 @@ function drawn() {
   const text = talks ? pet.says() : '', k = innerWidth / stage.viewBox.baseVal.width, [mx, my, way] = pet.mouth(), x = mx * k, y = my * k;
   calm = down || pet.busy() ? 0 : calm + 1;
   if (grabbed || near(800 * k)) grab();
+  outline(performance.now());
   if (text !== said) { said = text; bubble.className = ''; if (text) { words.textContent = text; void bubble.offsetWidth; bubble.className = pet.asks() ? 'on asks' : 'on'; } }
   if (!text) return;
   const w = bubble.offsetWidth, h = bubble.offsetHeight, wish = way === 'left' ? x - w + 21 : way === 'right' ? x - 21 : x - w / 2, left = Math.max(4, Math.min(innerWidth - w - 4, wish)), top = Math.max(4, Math.min(innerHeight - h - 4, way === 'down' ? y + 10 : y - h - 10));
@@ -92,6 +107,8 @@ const order = () => { const mine = ++turn, on = () => mine === turn; return { on
 const card = makeCard(document.querySelector('#card'), { keys: (on) => invoke('keys', { on }) });
 /** After so many seconds of work beside an open card he takes it away. */
 const PATIENCE = 60, THANKS = ['Got it!', 'Thanks!', 'I will tell Claude.'];
+/** Without an answer from the system he does not know if you rest: then every comparison with this is false. */
+const idle = async () => (await invoke('idle')) ?? NaN;
 const unit = () => stage.viewBox.baseVal.width / innerWidth, waiting = () => asks.filter((q) => q !== chasing).length;
 listen('ask', ({ payload }) => { hear(payload); });
 listen('unask', ({ payload }) => { const q = asks.find((a) => a.id === payload); if (q) drop(q); });
@@ -109,10 +126,10 @@ function elsewhere(sessions) {
 function drop(q) { asks = asks.filter((a) => a !== q); invoke('answer', { id: q.id, out: null }); if (chasing === q) { if (card.open() && card.typing()) card.late(); else faster(); } }
 function faster() { card.fold(); pet.talk('You were faster!', 2.5); goHome(false); }
 async function seek() {
-  if (card.over()) { if ((!card.typing() || await invoke('idle') > PATIENCE) && card.over()) faster(); return; }
-  if (chasing) { bored = card.open() && !onCard() && !card.typing() && await invoke('idle') < 5 ? bored + 1 : 0; if (bored > PATIENCE) later(); return; }
+  if (card.over()) { if ((!card.typing() || await idle() > PATIENCE) && card.over()) faster(); return; }
+  if (chasing) { bored = card.open() && !onCard() && !card.typing() && await idle() < 5 ? bored + 1 : 0; if (bored > PATIENCE) later(); return; }
   const free = () => !chasing && !origin && !down && !pet.held() && !pet.hunting(), q = asks.find((a) => !a.later); if (!q || !hunts || !free()) return;
-  if (comes(await invoke('idle'), (performance.now() - q.since) / 1000) && free() && asks.includes(q)) hunt(q);
+  if (comes(await idle(), (performance.now() - q.since) / 1000) && free() && asks.includes(q)) hunt(q);
 }
 /** A click on him while a question waits. */
 function called() { if (chasing) return true; if (!asks.length) return false; hunt(asks[0], true); return true; }
@@ -188,6 +205,6 @@ function settle() {
   if (card.over()) faster(); else if (chasing) hunt(chasing, true, card.open()); else if (!origin && was.startsWith('edge ')) pet.stick(was.slice(5));
 }
 const was = saved('place', 'edge right'); if (was.startsWith('edge ')) pet.stick(was.slice(5));
-pet.talk(`Hi, I am ${it.title}!`, 4); tray(); invoke('ready');
+pet.talk(`Hi, I am ${it.title}!`, 4); tray(); invoke('ready').then((on) => { outlined = on === true; });
 invoke('linked').then((on) => { linked = on; tray(); }); invoke('asked').then((all) => all.forEach(hear));
 }

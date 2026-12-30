@@ -38,14 +38,16 @@ function Shot($name) {
   $b = New-Object System.Drawing.Bitmap $screen.Bounds.Width, $screen.Bounds.Height
   $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($screen.Bounds.Location, [System.Drawing.Point]::Empty, $screen.Bounds.Size); $g.Dispose(); $b.Save("$PWD/screens/$name.png"); $b
 }
-# Where he is on the screen: everything that is not the green behind him. It works for every model, but his speech bubble counts too, so the test waits until he is quiet.
+# Where he is on the screen: everything that is not the green behind him. It works for every model, but his speech bubble counts too, see Find-Quiet.
 function Find($name) {
-  $b = Shot $name; $xs = @(); $ys = @()
-  for ($y = 0; $y -lt $work.Bottom; $y += 3) { for ($x = 0; $x -lt $work.Right; $x += 3) { $c = $b.GetPixel($x, $y); if ($c.R -gt 60 -or $c.B -gt 60 -or $c.G -lt 180) { $xs += $x; $ys += $y } } }
+  $b = Shot $name; $xs = @(); $ys = @(); $white = 0
+  for ($y = 0; $y -lt $work.Bottom; $y += 3) { for ($x = 0; $x -lt $work.Right; $x += 3) { $c = $b.GetPixel($x, $y); if ($c.R -gt 60 -or $c.B -gt 60 -or $c.G -lt 180) { $xs += $x; $ys += $y; if ($c.R -gt 250 -and $c.G -gt 250 -and $c.B -gt 250) { $white++ } } } }
   $b.Dispose(); if ($xs.Count -lt 40) { return $null }
   $m = $xs | Measure-Object -Minimum -Maximum -Average; $n = $ys | Measure-Object -Minimum -Maximum -Average
-  [pscustomobject]@{ Left = $m.Minimum; Right = $m.Maximum; X = [int]$m.Average; Top = $n.Minimum; Bottom = $n.Maximum; Y = [int]$n.Average; Count = $xs.Count }
+  [pscustomobject]@{ Left = $m.Minimum; Right = $m.Maximum; X = [int]$m.Average; Top = $n.Minimum; Bottom = $n.Maximum; Y = [int]$n.Average; Count = $xs.Count; White = $white }
 }
+# He tells a joke now and then. This looks again until there is no bubble, the large white thing beside him.
+function Find-Quiet($name) { for ($i = 0; $i -lt 20; $i++) { $a = Find $name; if ($a -and $a.White -lt 80) { break }; Start-Sleep 1 }; $a }
 # The card is the only large white thing on the screen.
 function Card($name) {
   $b = Shot $name; $xs = @(); $ys = @()
@@ -77,7 +79,7 @@ try {
   $front = [Win]::GetForegroundWindow()
   # The first start of the web view can take long on a slow machine.
   do { Start-Sleep 1; $a = Find '1-start' } until ($a -or $clock.Elapsed.TotalSeconds -gt 40)
-  'he shows up {0:n0} seconds after the start' -f $clock.Elapsed.TotalSeconds; Start-Sleep 7; $a = Find '1-start'
+  'he shows up {0:n0} seconds after the start' -f $clock.Elapsed.TotalSeconds; Start-Sleep 7; $a = Find-Quiet '1-start'
   Check 'he is on the right edge' ($a -and $a.Right -ge $work.Right - 8)
   Check 'the window behind gets clicks beside him' ((Owner 300 300) -eq $green.Id)
   Point 300 300; Down; Up; Start-Sleep 1; Check 'a click beside him arrives behind' ((Test-Path $log) -and (Get-Content $log).Count -ge 1)
@@ -86,11 +88,11 @@ try {
   Drag $a.X $a.Y ([int]($work.Width / 2)) ([int]($work.Height / 2))
   Check 'grabbing him does not click the window behind' (@(Get-Content $log -ErrorAction Ignore).Count -eq $clicks)
   Point 300 300; Start-Sleep 1
-  $b = Find '2-dropped'; Check 'he drops to the floor in the middle' ($b -and [Math]::Abs($b.X - $work.Width / 2) -lt 120 -and $b.Bottom -ge $work.Bottom - 14)
+  $b = Find-Quiet '2-dropped'; Check 'he drops to the floor in the middle' ($b -and [Math]::Abs($b.X - $work.Width / 2) -lt 120 -and $b.Bottom -ge $work.Bottom - 14)
   Drag $b.X $b.Y 3 ([int]($work.Height / 2)); Point 600 300; Start-Sleep 1
-  $c = Find '3-left'; Check 'he holds the left edge' ($c -and $c.Left -le 6)
+  $c = Find-Quiet '3-left'; Check 'he holds the left edge' ($c -and $c.Left -le 6)
   Drag ($c.Left + 14) $c.Y ([int]($work.Width / 2)) 4; Point 200 600; Start-Sleep 1
-  $d = Find '4-top'; Check 'he hangs from the top edge' ($d -and $d.Top -le 12)
+  $d = Find-Quiet '4-top'; Check 'he hangs from the top edge' ($d -and $d.Top -le 12)
   Session 'busy' ''; Start-Sleep 3; [void](Shot '5-busy')
   Session 'waiting' 'permission prompt'; Start-Sleep 4; [void](Shot '6-needs-you')
   Point 400 300; $copy = Ask; $e = Wait-Card '7-question'

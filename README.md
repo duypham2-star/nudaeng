@@ -73,8 +73,6 @@ You need pictures, not code. One picture is enough. Up to 28 states can have the
 
 The app takes his name and his face as its icon. [models/README.md](models/README.md) has the list of states and every setting. `models/oat` is an example made of seven pictures.
 
-![Oat, made of seven pictures](models/oat.jpg)
-
 **To share him:** `npm run build` makes the installer for the system you are on. Or let GitHub build both: turn on Actions in your fork, push your model, then push a tag such as `v1.0.0`. The downloads appear on the Releases page of your fork. Only the chosen model is in the app.
 
 ## Commands

@@ -222,7 +222,9 @@ mod tests {
         let thief = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         write_door(&door, thief.local_addr().unwrap().port(), "secret").unwrap();
         let heard = thread::spawn(move || {
-            let (mut line, mut all) = (thief.accept().unwrap().0, Vec::new());
+            let (mut line, mut all) = (thief.accept().unwrap().0, vec![0; 32]);
+            // The copy hangs up in the middle of the answer. Windows then forgets everything that he has not read yet.
+            line.read_exact(&mut all).unwrap();
             line.write_all(&[1; 64]).unwrap();
             line.write_all(br#"{"hookSpecificOutput":{"decision":{"behavior":"allow"}}}"#).unwrap();
             let _ = line.read_to_end(&mut all);

@@ -9,11 +9,12 @@ import { clear, create, guess, sort } from '../tools/new.mjs';
 import { PARTS, wear } from '../models/nudaeng/parts.mjs';
 import { PARTS_WORN } from '../models/nudaeng/model.mjs';
 import { EDGES, GROUPS, STATES, canAct, stateOf } from '../states.mjs';
-import { acts } from '../tools/board.mjs';
+import { board, everything } from '../tools/board.mjs';
 
 /** The data of an embedded picture can contain any letters by chance, also NaN. */
 const bare = (drawing) => drawing.replace(/href="data:[^"]*"/g, '');
 const broken = /NaN|undefined|Infinity|\[object/, text = ({ move, picture }) => move + bare(picture);
+const drawn = (it, t = 0) => board('board', everything(it)).draw(t);
 /** Runs with a folder that is removed afterwards. */
 const inFolder = (work) => async () => { const folder = mkdtempSync(join(tmpdir(), 'desk-pet-')); try { await work(folder); } finally { rmSync(folder, { recursive: true }); } };
 /** A picture with a block of one color on a background. Without a background it is clear. */
@@ -58,9 +59,9 @@ test('a file name with a dot is an act, with its own line', async () => {
   try {
     for (const file of ['idle', 'work', 'work.piano', 'done.dance']) await draw(join(folder, `${file}.png`), { box: file === 'work.piano' ? [5, 20, 50, 50] : undefined });
     say({ says: { 'work.piano': ['La la la.'] } }); const it = await model(name);
-    assert.deepEqual(it.acts, { idle: { idle: [] }, work: { work: [], 'work.piano': ['La la la.'] }, done: { 'done.dance': [] } }); assert.notEqual(it.draw('work', 0).picture, it.draw('work.piano', 0).picture); assert.equal(it.above['done.dance'], it.above.done); assert.ok(acts(it).draw(0).includes('La la la.'));
+    assert.deepEqual(it.acts, { idle: { idle: [] }, work: { work: [], 'work.piano': ['La la la.'] }, done: { 'done.dance': [] } }); assert.notEqual(it.draw('work', 0).picture, it.draw('work.piano', 0).picture); assert.equal(it.above['done.dance'], it.above.done); assert.ok(drawn(it).includes('La la la.'));
     say({ says: { work: ['Type type.'], 'done.dance': ['Cats & dogs <3'], search: ['Where is it?'] } }); const second = await model(name);
-    assert.deepEqual([second.acts.work, second.acts.search], [{ work: ['Type type.'], 'work.piano': ['Type type.'] }, { search: ['Where is it?'] }]); assert.ok(acts(second).draw(0).includes('Cats &amp; dogs &lt;3'));
+    assert.deepEqual([second.acts.work, second.acts.search], [{ work: ['Type type.'], 'work.piano': ['Type type.'] }, { search: ['Where is it?'] }]); assert.ok(drawn(second).includes('Cats &amp; dogs &lt;3'));
     say({ says: { 'work.pinao': ['La.'] } }); await assert.rejects(load(name), /"work.pinao" is not that.*The acts are: .*work.piano/); say({ from: 'nudaeng', says: { 'work.pinao': ['La.'] } }); await assert.rejects(load(name), /The acts are: .*work.piano/); say({ from: 'nudaeng', parts: { bat: 'yelow' } }); await assert.rejects(load(name), /Choose one of/);
     say({ says: { 'wrok.piano': ['La.'] } }); await assert.rejects(load(name), /"wrok.piano" is not that/); say({ pictures: { 'peek.hat': 'idle.png' } }); await assert.rejects(load(name), /no state "peek.hat"/);
   } finally { rmSync(folder, { recursive: true }); }

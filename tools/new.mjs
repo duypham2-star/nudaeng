@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import sharp from 'sharp';
 import { STATES, canAct, stateOf } from '../states.mjs';
-import { stills } from './board.mjs';
+import { still } from './board.mjs';
 import { MODELS, ROOT, isName, isPicture, load, measure, model, plain } from './load.mjs';
 
 const HELP = `Use: npm run new -- <Name> <folder with pictures> [state=picture ...]
@@ -103,7 +103,7 @@ if (process.argv[1] && resolve(process.argv[1]) === join(ROOT, 'tools/new.mjs'))
   try {
     if (!title || !source) throw new Error(HELP);
     const { name, chosen, left, notes } = await create(title, source, said), board = join(ROOT, 'out', name, 'board.png'); await load(name);
-    mkdirSync(dirname(board), { recursive: true }); await stills(await model(name), dirname(board));
+    mkdirSync(dirname(board), { recursive: true }); await still(await model(name), dirname(board));
     console.log(`\n${title} is ready in models/${name}, and pet.json chooses it.\n`);
     for (const [state, { title: what }] of Object.entries(STATES)) { let from = state; while (!chosen[from] && from) from = STATES[from].instead; console.log(`  ${state.padEnd(14)} ${what.padEnd(24)} ${chosen[state] ? chosen[state].files.join(', ') : `(no picture, uses ${from ?? (/left|right/.test(state) ? 'idle, leaning in' : 'idle')})`}`); }
     for (const name of Object.keys(chosen).filter((one) => !(one in STATES))) console.log(`  ${name.padEnd(39)} ${chosen[name].files.join(', ')}  (another way to show "${STATES[stateOf(name)].title}")`);

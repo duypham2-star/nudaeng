@@ -8,5 +8,5 @@ out/*
 !out/nudaeng/
 out/nudaeng/*
 !out/nudaeng/board.png
-!out/nudaeng/acts.png
+!out/nudaeng/board-*.webp
 .DS_Store

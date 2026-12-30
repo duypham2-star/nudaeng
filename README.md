@@ -2,11 +2,15 @@
 
 A small dog that lives on your desktop, on macOS and Windows. He shows what your running Claude Code sessions do, brings you Claude's questions, holds on to the edges of the screen, and reacts when you play with him.
 
-![All his states](out/nudaeng/board.png)
+**[Download him for macOS or Windows](../../releases/latest)** · [Answer Claude from him](#answer-claude-from-him) · [Make your own pet](#make-your-own-pet)
 
-He does not do the same thing every time. Most states have more ways to show them, called acts, each with its own lines. He picks one at random when a state begins, and another one when it lasts long. At an edge of the screen he puts on a costume instead.
+He does not do the same thing every time. Most states have more ways to show them, called acts, each with its own lines. He picks one at random when a state begins, and another one when it lasts long. At an edge of the screen he puts on a costume instead. These are all of them:
 
-![His acts and costumes](out/nudaeng/acts.png)
+![Free time](out/nudaeng/board-free-time.webp)
+![At work](out/nudaeng/board-at-work.webp)
+![How it went](out/nudaeng/board-how-it-went.webp)
+![Play with him](out/nudaeng/board-play-with-him.webp)
+![At an edge of the screen](out/nudaeng/board-at-an-edge-of-the-screen.webp)
 
 This is an unofficial fan project. The character Nudaeng (누댕이) belongs to namjag, who has no part in this repository. Please do not reuse or sell the drawings of him.
 
@@ -79,11 +83,11 @@ The app takes his name and his face as its icon. [models/README.md](models/READM
 | --- | --- |
 | `npm run new -- <Name> <folder>` | Makes a model from pictures and chooses it |
 | `npm start` | Puts the chosen model on your desktop. He stays when you close the terminal |
-| `npm run page` | Makes a page to play with him in a browser, and the boards. No Rust needed |
+| `npm run page` | Makes a page to play with him in a browser, and the board. No Rust needed |
 | `npm run build` | Makes the app and the installer |
 | `npm run dev` | Runs him while you work on the code. He stops with the command |
 | `npm test` | Tests the behavior, every model, and what he makes of Claude's sessions |
-| `npm run pictures` | Draws every state and act as a GIF. Needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg` |
+| `npm run pictures` | Draws every state and act as a GIF, and the moving boards at the top of this page. With `-- --boards` it draws only the boards. Needs `rsvg-convert` (Homebrew package `librsvg`) and `ffmpeg` |
 
 Add `-- --model=oat` to use another model for once. To change it for good, change the name in `pet.json`.
 

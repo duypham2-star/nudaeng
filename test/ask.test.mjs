@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allow, answer, deny, place, understand } from '../app/ask.mjs';
+import { allow, answer, comes, deny, place, understand } from '../app/ask.mjs';
 
 const from = (tool_name, tool_input) => ({ id: 3, input: { session_id: 's', cwd: '/work/demo-shop', hook_event_name: 'PermissionRequest', tool_name, tool_input } });
 const drinks = { question: 'Which drink?', header: 'Drink', multiSelect: false, options: [{ label: 'Tea', description: 'Hot' }, { label: 'Coffee', description: 'Hot too' }] }, extras = { question: 'What with it?', header: 'Extras', multiSelect: true, options: [{ label: 'Milk' }, { label: 'Sugar' }, { label: 'Lemon' }] };
@@ -14,6 +14,7 @@ test('the answer keeps the questions and adds your choice', () => {
   assert.equal(out.hookEventName, 'PermissionRequest'); assert.equal(out.decision.behavior, 'allow');
   assert.deepEqual(out.decision.updatedInput, { questions: [drinks, extras], answers: { 'Which drink?': 'Tea', 'What with it?': 'Milk, Lemon' } });
 });
+test('he comes in a pause, and also when you never pause', () => { assert.equal(comes(0, 0), false); assert.equal(comes(0.4, 3), false); assert.equal(comes(1.2, 0.5), true); assert.equal(comes(0, 4), true); });
 test('a permission shows everything, also what tries to hide', () => {
   assert.equal(understand(from('Bash', { command: 'rm -rf old\nls' })).detail, 'rm -rf old\nls'); assert.equal(understand(from('Bash', { command: 'ls \u202egpj.sh\u200b\r' })).detail, 'ls \\u{202e}gpj.sh\\u{200b}\\u{d}');
   assert.equal(understand(from('Edit', { file_path: '/a.txt', old_string: 'one', new_string: 'two\nthree' })).detail, '/a.txt\n\n- one\n+ two\n+ three'); assert.match(understand(from('mcp__mail__send', { to: 'a@b.c' })).detail, /"to": "a@b.c"/);

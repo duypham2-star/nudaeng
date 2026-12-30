@@ -65,6 +65,8 @@ function Ask {
 function Answer($copy) { if (-not $copy.WaitForExit(5000)) { $copy.Kill(); return 'no answer' }; $text = $copy.StandardOutput.ReadToEnd(); if ($text) { ($text | ConvertFrom-Json).hookSpecificOutput.decision.updatedInput.answers.'Tea or coffee?' } else { 'nothing' } }
 # How long he needs depends on the machine, so this looks until the card is there.
 function Wait-Card($name) { for ($i = 0; $i -lt 12; $i++) { Start-Sleep 2; $e = Card $name; if ($e) { Start-Sleep 1; return $e } } }
+# Somebody who works without a pause: the pointer never rests.
+function Work($seconds) { for ($i = 0; $i -lt $seconds * 10; $i++) { [Win]::mouse_event(1, $(if ($i % 2) { 4294967293 } else { 3 }), 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 100 } }
 function Click($x, $y) { Point $x $y; Start-Sleep -Milliseconds 400; Down; Up }
 
 function Owner($x, $y) { $id = 0; [void][Win]::GetWindowThreadProcessId([Win]::GetAncestor([Win]::WindowFromPoint([System.Drawing.Point]::new($x, $y)), 2), [ref]$id); $id }
@@ -97,14 +99,14 @@ try {
   Session 'waiting' 'permission prompt'; Start-Sleep 4; [void](Shot '6-needs-you')
   Point 400 300; $copy = Ask; $e = Wait-Card '7-question'
   Check 'he brings the question beside the pointer' ($e -and $e.Left -gt 400 -and $e.Left -lt 480)
-  if ($e) { Click ($e.Left + 150) ($e.Top + 73) }; $said = Answer $copy; Check "a click on Tea answers Claude: $said" ($said -eq 'Tea')
+  if ($e) { Click ($e.Left + 150) ($e.Top + 86) }; $said = Answer $copy; Check "a click on Tea answers Claude: $said" ($said -eq 'Tea')
   Check 'the window behind did not get that click' (@(Get-Content $log -ErrorAction Ignore).Count -eq $clicks)
   Start-Sleep 5; Click 400 300; $front = [Win]::GetForegroundWindow(); $owner = 0; [void][Win]::GetWindowThreadProcessId($front, [ref]$owner); Check 'the window behind is in front' ($owner -eq $green.Id)
   $copy = Ask; $e = Wait-Card '8-own-answer'
-  if ($e) { Click ($e.Left + 100) ($e.Bottom - 52); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('Green tea'); Start-Sleep 1; [void](Shot '9-typed'); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+  if ($e) { Click ($e.Left + 100) ($e.Bottom - 81); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('Green tea'); Start-Sleep 1; [void](Shot '9-typed'); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
   $said = Answer $copy; Check "an answer of your own arrives: $said" ($said -eq 'Green tea')
   Start-Sleep 1; Check 'the window you worked in has the keyboard again' ([Win]::GetForegroundWindow() -eq $front)
-  Start-Sleep 5; Point 400 300; $copy = Ask; $e = Wait-Card '10-elsewhere'; Session 'busy' ''; $said = Answer $copy; Start-Sleep 1
+  Start-Sleep 5; Point 400 300; $copy = Ask; Work 20; $e = Card '10-elsewhere'; Check 'he comes although you never pause' $e; Session 'busy' ''; $said = Answer $copy; Start-Sleep 1
   Check "he takes the card away when you answer in Claude Code: $said" ($e -and $said -eq 'nothing' -and -not (Card '11-gone'))
   Session 'waiting' 'permission prompt'; Start-Sleep 6; $d = Find '12-back'
   Point $d.X $d.Y; Start-Sleep -Milliseconds 500; [Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; [void](Shot '13-menu')

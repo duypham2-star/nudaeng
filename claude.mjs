@@ -15,7 +15,7 @@ export function watcher() {
   let before = null, finished = -1e9, wondered = -1e9, failed = -1e9, limited = -1e9, shown = 'idle', shownAt = -1e9;
   /** Sessions that just finished. */
   const ended = new Map();
-  /** Returns { state, must, news, line }: `must` stays until you have answered, `news` is said at once, `line` is about ordinary work. News is [text, seconds, seconds when he has a joke to tell]. */
+  /** Returns { state, must, news, line }: `must` stays until you have answered, `news` is said at once, `line` is about ordinary work. News is [text, seconds, seconds when he has a joke to tell, true for a question to you]. */
   return function read(found, now) {
     // Sessions that another program starts have no promptedAt: count from when they were first seen at work.
     const sessions = found.map((s) => { if (s.promptedAt) return s; const old = before?.get(s.id); return { ...s, promptedAt: old && (old.status !== 'idle' || s.status === 'idle') ? old.promptedAt : s.status === 'idle' ? 0 : now }; });
@@ -32,7 +32,7 @@ export function watcher() {
     // The end of the answer can reach the file a moment later than the news that Claude is done.
     for (const [id, at] of ended) {
       const s = sessions.find((one) => one.id === id), question = s?.status === 'idle' && s.saidAt >= s.promptedAt - 1000 ? asked(s.said) : '';
-      if (question) { wondered = now; news.push([`${s.name} asks: ${question}`, 14]); }
+      if (question) { wondered = now; news.push([`${s.name} asks: ${question}`, 14, 14, true]); }
       if (question || !s || s.said || now - at > 4000) ended.delete(id);
     }
     before = new Map(sessions.map((s) => [s.id, s]));

@@ -56,9 +56,9 @@ function another(name) { act = name; began = clock; dog.push -= 1.1; change = st
 const advice = () => (act === 'error' && model.swats ? FLY_HINT : state === 'peek' ? PEEK_HINT : HINT);
 
 /** What he says. `must` is a line from Claude that stays until it is dealt with. Only the desktop app shows it. */
-let words = { text: '', ends: 0 }, must = '', chuckled = -99;
-/** `short` is how long he says it when a joke waits. */
-const talk = (text, seconds = 2.5, short = seconds) => { words = { text, ends: clock + (joke ? short : seconds) }; };
+let words = { text: '', ends: 0, asks: false }, must = '', chuckled = -99;
+/** `short` is how long he says it when a joke waits. `asks`: it is a question for you, so the app shows it in color. */
+const talk = (text, seconds = 2.5, short = seconds, asks = false) => { words = { text, asks, ends: clock + (joke ? short : seconds) }; };
 const one = (...lines) => lines[Math.floor(Math.random() * lines.length)];
 /** Where the corner of the drawing goes while he holds an edge, so that its line for that edge lies on the edge. */
 const corner = () => ({ left: [-HOLDS.left.line, dog.y - FEET], right: [width - HOLDS.right.line, dog.y - FEET], top: [dog.x - 200, -HOLDS.top.line], bottom: [dog.x - 200, floor + FLOOR_ROOM - HOLDS.bottom.line] })[side];
@@ -341,6 +341,7 @@ return {
   halt,
   must(text) { must = text; },
   says: () => (clock < words.ends ? words.text : must),
+  asks: () => (clock < words.ends ? words.asks : !!must),
   /** Claude's state changed. He does not let go of an edge or of your hand for it, and he finishes a short visit first. */
   work(name) {
     if (name === work) return;

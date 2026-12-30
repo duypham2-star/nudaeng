@@ -40,7 +40,7 @@ Two limits: "Low on cookies" never starts by itself, because nothing records how
 
 ## Answer Claude from him
 
-Right-click him and turn on **Answer Claude from here**. When Claude asks a question or needs a permission, he waits until you stop typing for 2 seconds, comes to the screen you work on, and lands beside your pointer with a card. Click an answer, and he carries it back.
+Right-click him and turn on **Answer Claude from here**. When Claude asks a question or needs a permission, he waits for a short pause in your work, but never more than about 4 seconds. Then he comes to the screen you work on and lands beside your pointer with a card. Click an answer, and he carries it back.
 
 | On the card | What it does |
 | --- | --- |

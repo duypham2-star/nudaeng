@@ -1,7 +1,7 @@
 // The page inside the desktop app. It is the same on macOS and Windows. main.rs gives it the pointer, Claude's sessions, the menu and the window.
 import { watcher } from '../claude.mjs';
 import { start } from '../play.mjs';
-import { allow, answer, deny, place as beside, understand } from './ask.mjs';
+import { allow, answer, comes, deny, place as beside, understand } from './ask.mjs';
 import { card as makeCard } from './card.mjs';
 
 export function host(it) {
@@ -60,7 +60,7 @@ function drawn() {
   const text = talks ? pet.says() : '', k = innerWidth / stage.viewBox.baseVal.width, [mx, my, way] = pet.mouth(), x = mx * k, y = my * k;
   calm = down || pet.busy() ? 0 : calm + 1;
   if (grabbed || near(800 * k)) grab();
-  if (text !== said) { said = text; bubble.className = ''; if (text) { words.textContent = text; void bubble.offsetWidth; bubble.className = 'on'; } }
+  if (text !== said) { said = text; bubble.className = ''; if (text) { words.textContent = text; void bubble.offsetWidth; bubble.className = pet.asks() ? 'on asks' : 'on'; } }
   if (!text) return;
   const w = bubble.offsetWidth, h = bubble.offsetHeight, wish = way === 'left' ? x - w + 21 : way === 'right' ? x - 21 : x - w / 2, left = Math.max(4, Math.min(innerWidth - w - 4, wish)), top = Math.max(4, Math.min(innerHeight - h - 4, way === 'down' ? y + 10 : y - h - 10));
   bubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`; bubble.style.setProperty('--tip', `${Math.round(Math.max(21, Math.min(w - 21, x - left)))}px`); bubble.dataset.way = way === 'down' ? 'down' : 'up';
@@ -90,8 +90,8 @@ let origin = null;
 let turn = 0, travelling = false, stale = false;
 const order = () => { const mine = ++turn, on = () => mine === turn; return { on, go: async (...what) => on() && await pet.trip(...what) && on() }; };
 const card = makeCard(document.querySelector('#card'), { keys: (on) => invoke('keys', { on }) });
-/** He waits until you have not touched anything for this long, in seconds, so he does not jump into your work. After so many seconds of work beside an open card he takes it away. */
-const PAUSE = 2, PATIENCE = 60, THANKS = ['Got it!', 'Thanks!', 'I will tell Claude.'];
+/** After so many seconds of work beside an open card he takes it away. */
+const PATIENCE = 60, THANKS = ['Got it!', 'Thanks!', 'I will tell Claude.'];
 const unit = () => stage.viewBox.baseVal.width / innerWidth, waiting = () => asks.filter((q) => q !== chasing).length;
 listen('ask', ({ payload }) => { hear(payload); });
 listen('unask', ({ payload }) => { const q = asks.find((a) => a.id === payload); if (q) drop(q); });
@@ -99,7 +99,7 @@ function hear(raw) {
   // A question that comes while the page starts is told twice.
   if (asks.some((a) => a.id === raw.id)) return;
   let about = null; try { about = understand(raw); } catch (error) { console.error(error); }
-  if (about && follows) asks.push({ ...about, input: raw.input, seen: false, later: false, still: 0 }); else invoke('answer', { id: raw.id, out: null });
+  if (about && follows) asks.push({ ...about, input: raw.input, since: performance.now(), seen: false, later: false, still: 0 }); else invoke('answer', { id: raw.id, out: null });
 }
 
 /** A session that waited and goes on was answered in Claude Code itself, so its card is old. So is a question whose session never waits: you were faster than the first look. */
@@ -112,7 +112,7 @@ async function seek() {
   if (card.over()) { if ((!card.typing() || await invoke('idle') > PATIENCE) && card.over()) faster(); return; }
   if (chasing) { bored = card.open() && !onCard() && !card.typing() && await invoke('idle') < 5 ? bored + 1 : 0; if (bored > PATIENCE) later(); return; }
   const free = () => !chasing && !origin && !down && !pet.held() && !pet.hunting(), q = asks.find((a) => !a.later); if (!q || !hunts || !free()) return;
-  if (await invoke('idle') >= PAUSE && free() && asks.includes(q)) hunt(q);
+  if (comes(await invoke('idle'), (performance.now() - q.since) / 1000) && free() && asks.includes(q)) hunt(q);
 }
 /** A click on him while a question waits. */
 function called() { if (chasing) return true; if (!asks.length) return false; hunt(asks[0], true); return true; }
@@ -127,7 +127,7 @@ async function travel(to) {
 async function hunt(q, quick = false, keep = false) {
   const { on, go } = order(), lost = () => { if (on()) letGo(); };
   chasing = q; bored = 0; pet.must(''); if (!origin) { origin = pet.spot(); invoke('leave'); }
-  if (!quick) { pet.talk(q.kind === 'permission' ? `${q.name} needs a yes!` : `${q.name} asks!`, 1.8); if (!await go('notice') || !await go('stalk')) return lost(); }
+  if (!quick) { pet.talk(q.kind === 'permission' ? `${q.name} needs a yes!` : `${q.name} asks!`, 1.8, 1.8, true); if (!await go('notice') || !await go('stalk')) return lost(); }
   const way = keep ? [0, 0] : await invoke('away', { to: 'pointer' }); if (!on()) return;
   if (way[0] || way[1]) { if (!await go('leave', ...way)) return lost(); await travel('pointer'); if (!on()) return; pet.enter(...way); }
   const k = unit(), [head] = it.body.touch.standing, him = [(head[1] - head[0]) / k, it.body.tall / k], room = keep ? card.room() : card.prepare(q, { answer: (picks) => send(q, answer(q, picks)), allow: () => send(q, allow()), deny: () => send(q, deny()), later, more: waiting });

@@ -47,7 +47,7 @@ test('a session without the time of its prompt counts from when it was first see
 });
 test('a question in plain text at the end of an answer', () => {
   const said = (text) => ({ said: text, saidAt: START + 9500 }), it = after([5, busy()], [10, session(said('All done.\n\n**Q1:** Shall I publish `v2`?'))]);
-  assert.equal(it.state, 'question'); assert.equal(it.news.at(-1)[0], 'shop asks: Shall I publish v2?'); assert.equal(it.must, '');
+  assert.equal(it.state, 'question'); assert.equal(it.news.at(-1)[0], 'shop asks: Shall I publish v2?'); assert.equal(it.news.at(-1)[3], true, 'in color'); assert.equal(it.must, '');
   assert.equal(after([5, busy()], [10, session()], [11, session(said('May I delete it?'))]).news[0][0], 'shop asks: May I delete it?', 'the file can come later');
   assert.deepEqual(after([5, busy()], [10, session(said('May I delete it?'))], [11, session(said('May I delete it?'))]).news, [], 'only once');
   assert.equal(after([5, busy()], [10, session(said('May I delete it?'))], [19, busy({ promptedAt: START + 18500 })]).state, 'think', 'you replied');

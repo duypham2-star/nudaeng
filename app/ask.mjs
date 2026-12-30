@@ -36,6 +36,10 @@ export const answer = ({ input }, picks) => say({ behavior: 'allow', updatedInpu
 export const allow = () => say({ behavior: 'allow' });
 export const deny = () => say({ behavior: 'deny', message: 'The user pressed Deny.' });
 
+const REST = 1, LONGEST = 4;
+/** Does he come now? A short rest of your hands is the best moment. But somebody who works without a rest must see the question too, so he never waits longer than LONGEST. All in seconds. */
+export const comes = (rested, waited) => rested >= REST || waited >= LONGEST;
+
 const GAP = 34, EDGE = 8;
 /**
  * Where the card goes: beside the pointer, never under it, so that a click you were about to make in another window cannot answer. He stands on top of it, so there must be room for him too.

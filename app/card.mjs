@@ -22,10 +22,10 @@ export function card(root, { keys }) {
       send.disabled = over || !read || (!field.value.trim() && !(many && chosen.size));
       bottom.querySelector('small').textContent = over ? 'You answered in Claude Code' : !read ? 'Read the question to its end' : more ? 'VS Code has previews of these' : waiting();
     };
-    for (const { label, show, text: small } of options) {
+    for (const [i, { label, show, text: small }] of options.entries()) {
       const b = button('choice', () => { if (!many) { next(label); return; } if (!chosen.delete(label)) chosen.add(label); b.setAttribute('aria-pressed', String(chosen.has(label))); ready(); });
       if (many) b.setAttribute('aria-pressed', String(chosen.has(label)));
-      const inside = make('span'); inside.append(make('b', '', show)); if (small && small !== show) inside.append(make('small', '', small)); if (many) b.append(make('i', 'box')); b.append(inside); list.append(b);
+      const inside = make('span'); inside.append(make('b', '', show)); if (small && small !== show) inside.append(make('small', '', small)); const mark = make('i', many ? 'box' : 'dot'); mark.append(make('i', 'paw')); b.style.setProperty('--i', i); b.append(mark, inside); list.append(b);
     }
     field.type = 'text'; field.placeholder = 'Or type your own answer'; field.setAttribute('aria-label', 'Your own answer'); field.autocomplete = 'off'; field.spellcheck = false;
     // A field that kept the focus while you were in another window does not say so again. The press does.
@@ -44,7 +44,7 @@ export function card(root, { keys }) {
     box.tabIndex = 0; box.addEventListener('scroll', read); no.textContent = 'Deny'; row.append(no, yes); requestAnimationFrame(read);
     const place = make('p', 'where'); place.append('in ', make('bdi', '', where)); return [title('Permission'), make('p', 'text', text), box, ...(where ? [place] : []), row, foot(waiting())];
   }
-  const title = (head, count) => { const h = make('header'); h.append(make('b', '', about.name), make('span', '', head)); if (count) h.append(make('em', '', count)); return h; };
+  const title = (head, count) => { const h = make('header'), name = make('b'); name.append(make('i', 'paw'), make('span', '', about.name)); h.append(name, make('span', '', head)); if (count) h.append(make('em', '', count)); return h; };
   const waiting = () => (done.more() ? `${done.more()} more waiting` : '');
   function foot(note) {
     const f = make('footer'), later = button('link', () => done.later()); later.textContent = 'Later';
